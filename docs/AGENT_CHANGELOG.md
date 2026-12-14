@@ -1,3 +1,117 @@
+## [2026-12-14 16:04] Remove the auth scaffold route
+
+**Task:** P1.4: Implement Sanctum authentication (`POST /auth/login`, `POST /auth/logout`, `GET /me`)
+**SRS reference:** `docs/SRS_AND_API.md` > API conventions; API reference > 1 Login
+**Type:** Modified
+
+### Summary
+Removed the temporary `/api/v1/user` scaffold route now that `/api/v1/me` provides the documented current-user response through `ApiEnvelope`. Removed the guessed 255-character cap from optional `device_name`; the SRS sets no limit, and the user chose only its optionality and default. This entry corrects those two details in the P1.4 entry below without rewriting it.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `routes/api.php` | Modified | Remove the temporary raw-model route; keep only the three P1.4 endpoints. |
+| `app/Http/Requests/Auth/LoginRequest.php` | Modified | Validate optional `device_name` as a string without an unspecified maximum. |
+| `tests/Feature/ApplicationHttpTest.php` | Modified | Check unauthenticated access on the real `/me` route. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Correct the prior P1.4 route and request-limit notes append-only. |
+
+### API changes (if any)
+- Removed `GET /api/v1/user`, a temporary scaffold route absent from the SRS.
+- `POST /api/v1/auth/login` accepts optional nullable string `device_name` with no max length; omitted or empty values use `mobile`.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test`: 30 tests and 129 assertions passed.
+- `php artisan route:list --path=api/v1` lists only login, logout, and `/me`.
+- Pint and `git diff --check` passed.
+
+### Breaking changes / migration steps
+The removed `/api/v1/user` path was a temporary scaffold route, not a product endpoint. Use `GET /api/v1/me` for the documented current-user payload.
+
+### Deviations from SRS / open questions
+None beyond the P1.4 entry's recorded decisions.
+
+## [2026-12-14 16:02] Implement Sanctum login and current-user routes
+
+**Task:** P1.4: Implement Sanctum authentication (`POST /auth/login`, `POST /auth/logout`, `GET /me`)
+**SRS reference:** `docs/SRS_AND_API.md` > API conventions; API reference > 1 Login; Security, concurrency and reliability checklist
+**Type:** Added
+
+### Summary
+Added public login and protected logout/current-user endpoints using Sanctum bearer tokens. Login failures share one `422 invalid_credentials` response, with limits of five attempts per normalized email and IP; protected API routes allow 60 requests per user per minute. Sanctum's existing `last_used_at` timestamp enforces a 30-day idle expiry without a new table or middleware.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Auth/LoginRequest.php` | Added | Validates login fields without checking whether an email exists. |
+| `app/Http/Controllers/Api/V1/AuthController.php` | Added | Issues tokens, revokes the current token, and serves `/me`. |
+| `app/Http/Resources/UserResource.php` | Added | Shares the role, department, photo, and permission payload for login and `/me`. |
+| `app/Providers/AppServiceProvider.php` | Modified | Adds login/API rate limiters and the Sanctum idle-token validation callback. |
+| `routes/api.php` | Modified | Registers login, logout, and `/me`; rate-limits the existing protected scaffold route too. |
+| `tests/Feature/AuthenticationTest.php` | Added | Covers auth success/failure, validation, rate limits, logout, payload, and idle expiry. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Records the chosen device-name default and 30-day idle rule; marks P1.4 complete. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Records the endpoint contracts and unresolved change-password requirement. |
+
+### API changes (if any)
+**`POST /api/v1/auth/login`**: Verify credentials and issue a Sanctum token.
+- **Auth:** public
+- **Request:** required `email` (string, valid email, max 180) and `password` (string); optional nullable `device_name` (string, max 255; defaults to `mobile`)
+- **Success response:** `200` + `data.token` and `data.user`
+- **Error responses:**
+  | Status | code | When | Body |
+  |--------|------|------|------|
+  | 422 | `validation_failed` | Required fields are missing or invalid | `status`, `code`, `message`, `errors` |
+  | 422 | `invalid_credentials` | Email/password pair is invalid | `status`, `code`, `message` |
+  | 429 | `rate_limited` | Five attempts for the email/IP pair are used | `status`, `code`, `message` |
+
+**`POST /api/v1/auth/logout`**: Revoke the bearer token used by this request.
+- **Auth:** bearer token
+- **Request:** no body
+- **Success response:** `200` + standard success envelope with `data: null`
+- **Error responses:** `401 unauthenticated`; `429 rate_limited`
+
+**`GET /api/v1/me`**: Return the authenticated user's profile, department, role, and permission keys.
+- **Auth:** bearer token
+- **Request:** no body
+- **Success response:** `200` + user object in `data`
+- **Error responses:** `401 unauthenticated`; `429 rate_limited`
+
+### Data / schema changes (if any)
+N/A; uses Sanctum's existing `personal_access_tokens.last_used_at` field.
+
+### Business logic & behavior
+- Login does not query email existence through validation and returns the same generic failure for an unknown email and a wrong password.
+- `device_name` defaults to `mobile` when omitted or empty.
+- Sanctum accepts a token only while its `last_used_at` (or `created_at` before first use) is within the last 30 days. Sanctum updates `last_used_at` after successful authentication.
+- Logout deletes only the current personal access token; the user and other tokens remain.
+- The existing `/api/v1/user` scaffold endpoint remains protected and now uses the 60-per-user limiter.
+
+### Return types / contracts
+- `UserResource` emits the same user object for login and `/me`, including `permissions` as string keys and `photo_url: null`.
+
+### Tests
+- `php artisan test`: 30 tests and 129 assertions passed.
+- `./vendor/bin/pint` passed on all changed PHP files.
+- `php artisan route:list --path=api/v1` lists login, logout, `/me`, and the protected scaffold route.
+- `git diff --check` passed.
+
+### Breaking changes / migration steps
+None.
+
+### Deviations from SRS / open questions
+- The SRS 429 code is `too_many_requests`; the user-approved project choice remains `rate_limited`.
+- The SRS login example does not define `device_name` optionality; per the user's direction it is optional and defaults to `mobile`.
+- The SRS lists `POST /auth/change-password` for Release 1 but provides no contract. Per the user's direction it remains unresolved and outside P1.4; token revocation on password change remains unimplemented until that contract is defined.
+- The rate-limit rules are in the SRS `API conventions` section, marked proposed; P1.4 implements the documented limits.
+
 ## [2026-12-14 14:30] Match model mass-assignment style
 
 **Task:** Follow the provided `User.php` model style

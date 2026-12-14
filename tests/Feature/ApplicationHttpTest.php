@@ -36,7 +36,7 @@ class ApplicationHttpTest extends TestCase
      */
     public function test_protected_api_route_returns_the_unauthenticated_envelope(): void
     {
-        $this->getJson('/api/v1/user')
+        $this->getJson('/api/v1/me')
             ->assertUnauthorized()
             ->assertExactJson([
                 'status' => 'error',
