@@ -1,3 +1,94 @@
+## [2026-12-14 13:57] Align the P1.3 todo with the SRS role name
+
+**Task:** P1.2: Create core PHP backed enums
+**SRS reference:** `docs/SRS_AND_API.md` > Enums
+**Type:** Modified
+
+### Summary
+Corrected the P1.3 todo's model-cast reference from `UserRole` to `Role`, matching the SRS type name and the enum created in P1.2. This prevents the next task from building a model cast against a nonexistent enum.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Refer to the SRS `Role` enum in P1.3 model-cast criteria. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the append-only correction to the todo contract. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- Documentation-only correction; enum and suite verification is recorded in the P1.2 entry.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-14 13:56] Add SRS enums and role permissions
+
+**Task:** P1.2: Create core PHP backed enums
+**SRS reference:** `docs/SRS_AND_API.md` > Enums; Notification events; Roles and permissions
+**Type:** Added
+
+### Summary
+Added all 10 enum types named in the SRS `Enums` section, plus `NotificationType` from the notification event table and `Permission` for policy keys. `Role::permissions()` returns the employee, team leader, and CEO keys; assignment and stage membership scope remain checks for their future policies.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Enums/Role.php` | Added | Defines the role values and role-to-permission matrix. |
+| `app/Enums/TaskType.php` | Added | Defines `single` and `staged` task types. |
+| `app/Enums/TaskStatus.php` | Added | Defines task lifecycle values. |
+| `app/Enums/Priority.php` | Added | Defines task priority values. |
+| `app/Enums/StageStatus.php` | Added | Defines stage lifecycle values. |
+| `app/Enums/LoadState.php` | Added | Defines calculated workload labels. |
+| `app/Enums/DeliverableKind.php` | Added | Defines file and link deliverable kinds. |
+| `app/Enums/DeliverableState.php` | Added | Defines calculated deliverable states. |
+| `app/Enums/HeadsUpDays.php` | Added | Defines integer-backed 1, 2, and 7 day intervals. |
+| `app/Enums/ActivityType.php` | Added | Defines task activity event values. |
+| `app/Enums/NotificationType.php` | Added | Defines notification event values from the SRS table. |
+| `app/Enums/Permission.php` | Added | Defines the 12 permission keys used by policies. |
+| `tests/Unit/CoreEnumsTest.php` | Added | Verifies exact enum values and role permission keys. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Records the exact enum names and marks P1.2 complete after verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Records the P1.2 contracts, proposed rules, and test results. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- `Role::permissions()` assigns employees `tasks.create`, `tasks.assign`, `tasks.update.own`, `stages.complete`, and `team.view`.
+- Team leaders receive team-scoped task updates, review and stage actions, team view, and overview view. CEO receives all-scope task updates, review and stage actions, company views, and user management.
+- Policies must apply the user's specified creator/assignee and stage-assignment checks; the enum only provides permission keys.
+
+### Return types / contracts
+- Backed enum names and values match the SRS names. `Role::permissions(): array` returns `list<Permission>`.
+- `HeadsUpDays` is integer-backed to preserve SRS values `1`, `2`, and `7`.
+
+### Tests
+- `php artisan test`: 22 tests and 24 assertions passed, including exact values for all 12 enums and each role's permission keys.
+- `./vendor/bin/pint` on the 12 enum files and unit test: passed.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- The todo previously called the role enum `UserRole` and priority enum `TaskPriority`; per the user's direction and SRS names, the implemented types are `Role` and `Priority`.
+- The SRS names 10 types under `Enums`; this change adds those 10 plus `NotificationType` and `Permission` (12 total).
+- This includes proposed behavior: regular users can assign tasks; CEO-only `users.manage`; notification types other than `stage_heads_up`; and the role permission mapping approved by the user. `LoadState` and `DeliverableState` remain value enums; their calculations are not implemented here.
+
 ## [2026-12-14 13:42] Verify the named HTTP feature suite
 
 **Task:** P1.1: Configure API routing, response envelope, and exception handling
