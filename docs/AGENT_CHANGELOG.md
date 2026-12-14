@@ -1,3 +1,258 @@
+## [2026-12-14 17:16] Keep every seeder out of production
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/Database.md` > Reference data
+**Type:** Modified
+
+### Summary
+Moved department creation under `DemoSeeder` and added a production guard to `DatabaseSeeder`. The previous change still seeded departments in production; this correction makes every P1.5 seeder a no-op there while keeping the full P1.5 dataset available from `migrate:fresh --seed` in local environments.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/seeders/DatabaseSeeder.php` | Modified | Return before calling any child seeder in production. |
+| `database/seeders/DepartmentSeeder.php` | Removed | Replace the production-capable reference seeder with a demo-only department seeder. |
+| `database/seeders/DemoDepartmentSeeder.php` | Added | Seed departments only outside production. |
+| `database/seeders/DemoSeeder.php` | Modified | Call the demo-only department seeder. |
+| `tests/Feature/DatabaseSeedersTest.php` | Modified | Verify default and direct production seed runs create no departments, skills, or users. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record that all P1.5 seeders are demo-only. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Correct the previous P1.5 production behavior entry append-only. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- In non-production, `DatabaseSeeder` runs `DemoSeeder`, which creates departments, skills, CEO, leaders, and employees.
+- In production, `DatabaseSeeder`, `DemoSeeder`, and each demo child seeder warn and return before writing rows.
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test --compact`: 33 tests and 154 assertions passed.
+- Pint passed for changed PHP files.
+
+### Breaking changes / migration steps
+Production `php artisan db:seed` now creates no P1.5 rows. Local `php artisan migrate:fresh --seed` still creates the full P1.5 demo dataset.
+
+### Deviations from SRS / open questions
+- Per user instruction, `docs/Database.md` > Reference data no longer applies to P1.5 default production seeding; no departments or demo rows are seeded in production.
+
+## [2026-12-14 17:09] Seed P1.5 demo data by default outside production
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/Database.md` > Reference data; `docs/SRS_AND_API.md` > Roadmap and execution order
+**Type:** Modified
+
+### Summary
+Added `DemoSeeder` to `DatabaseSeeder` so `php artisan migrate:fresh --seed` creates all P1.5 local data in one command: departments, skills, CEO, leaders, and employees. The demo coordinator and child seeders keep their production guards, so production `db:seed` creates departments only.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/seeders/DatabaseSeeder.php` | Modified | Run the demo coordinator after reference departments by default. |
+| `tests/Feature/DatabaseSeedersTest.php` | Modified | Assert default seeding creates the complete P1.5 dataset and production seeding skips demo rows. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | State default local seed behavior and production guard. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the requested default-seeding behavior and verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- Local/testing `DatabaseSeeder` calls `DepartmentSeeder` and `DemoSeeder`; demo seeder also ensures departments for explicit standalone runs.
+- Production `DemoSeeder`, `DemoSkillSeeder`, and `DemoUserSeeder` warn and return without creating demo rows.
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test --compact`: 33 tests and 154 assertions passed.
+- Pint passed for changed PHP files; `git diff --check` passed.
+- Did not rerun `migrate:fresh` because it drops tables; feature tests exercised the same default seeder twice on SQLite.
+
+### Breaking changes / migration steps
+In non-production, `php artisan db:seed` now creates the complete P1.5 demo roster. In production it creates reference departments only.
+
+### Deviations from SRS / open questions
+- The user requested all P1.5 data from the default local seed command. This means `DatabaseSeeder` invokes guarded demo seeders outside production, while production remains reference-only.
+
+## [2026-12-14 17:00] Correct P1.5 demo seeder command
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/Database.md` > Reference data
+**Type:** Modified
+
+### Summary
+Corrected the P1.5 seeder instructions to use Laravel's registered short class name. `DemoSeeder` documents `php artisan db:seed --class=DemoSeeder`; no seeder behavior changed.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/AGENT_CHANGELOG.md` | Modified | Clarify the explicit demo seeder command. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Use `php artisan db:seed --class=DemoSeeder` to create non-production demo data.
+
+### Return types / contracts
+N/A
+
+### Tests
+N/A; command documentation only.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+N/A; see the P1.5 seeder refactor entry below for the user-approved Database.md deviation.
+
+## [2026-12-14 16:59] Match P1.5 seeder structure to project examples
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/SRS_AND_API.md` > Roadmap and execution order; `docs/Database.md` > Reference data; Schema: people
+**Type:** Refactored
+
+### Summary
+Restructured P1.5 to match the supplied seeder pattern: `DatabaseSeeder` calls an idempotent reference seeder list, while `DemoSeeder` coordinates separate skills and user seeders. Removed the per-feature config and credential environment keys; demo accounts now use fake `example.test` identities and a shared test-only password, with production guards on the demo coordinator and child seeders.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/seeders/DatabaseSeeder.php` | Modified | Call a reference seeder list, matching the supplied `DatabaseSeeder` structure. |
+| `database/seeders/ReferenceSeeder.php` | Removed | Replace mixed reference/user seeding with a focused department seeder. |
+| `database/seeders/DepartmentSeeder.php` | Added | Idempotently seed the four confirmed departments. |
+| `database/seeders/DemoSeeder.php` | Modified | Coordinate child seeders and warn/return in production like the supplied `DemoSeeder`. |
+| `database/seeders/DemoSkillSeeder.php` | Added | Idempotently add the six starter demo skills. |
+| `database/seeders/DemoUserSeeder.php` | Added | Upsert the demo CEO, four leaders, and eight employees; skip production. |
+| `config/seeding.php` | Removed | Drop the feature-specific config layer after credentials moved to test-only demo data. |
+| `.env.example` | Modified | Remove CEO/demo password keys no longer used by seeders. |
+| `tests/Feature/DatabaseSeedersTest.php` | Modified | Verify reference/demo repeatability, fake CEO credentials, relationships, and production guards. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Match P1.5 criteria to separate reference and demo seeders. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the structure change and its approved deviation from Database.md. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- `php artisan db:seed` creates only Design, Accounts, Content, and Dev. It needs no CEO environment variables.
+- `php artisan db:seed --class="Database\\Seeders\\DemoSeeder"` creates demo skills and users in non-production environments. The CEO account is created like the other demo users and is not part of production seeding.
+- Demo child seeders also warn and return in production, so invoking them directly cannot create demo records there.
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test --compact`: 33 tests and 155 assertions passed.
+- Pint passed for all changed PHP files.
+
+### Breaking changes / migration steps
+`php artisan db:seed` no longer requires or creates an environment-configured CEO. Run the explicit demo seeder to create the fake CEO and demo roster.
+
+### Deviations from SRS / open questions
+- `docs/Database.md` > Reference data asks for a CEO using environment credentials. The user directed a fake CEO in the guarded demo seeder instead; `DatabaseSeeder` therefore creates reference departments only. The demo seeder cannot run in production.
+- Demo passwords are test-only code data, not real credentials, as directed by the user.
+
+## [2026-12-14 16:23] Verify P1.5 seeders
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/SRS_AND_API.md` > Roadmap and execution order; `docs/Database.md` > Reference data
+**Type:** Modified
+
+### Summary
+The initial sandboxed PHPUnit run could not open the repository autoloader, but the same suite passed when rerun with approved elevated access. This entry corrects the P1.5 verification status recorded below; no seeder behavior changed during the rerun.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Mark P1.5 complete after required verification passed. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Append the test and Pint results, correcting the earlier blocked status. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test --compact`: 33 tests and 154 assertions passed.
+- Pint passed for all changed PHP files.
+- The P1.5 feature tests run reference and demo seeders twice and verify stable counts, links, and the production guard.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+N/A; decisions and deviations are recorded in the preceding P1.5 entry.
+
+## [2026-12-14 16:21] Add idempotent P1.5 seeders
+
+**Task:** P1.5: Create idempotent reference & demo seeders
+**SRS reference:** `docs/SRS_AND_API.md` > Roadmap and execution order; Roles and permissions; `docs/Database.md` > Reference data; Schema: people
+**Type:** Added
+
+### Summary
+Replaced the generic test-user default seeder with an idempotent reference seeder for the four confirmed departments and one CEO whose email and password come from environment configuration. Added a separate production-blocked demo seeder with four department leaders, two employees per department, and the six starter skills requested for development data. The demo seeder reuses the reference seeder so it has exactly one CEO.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/seeders/DatabaseSeeder.php` | Modified | Run reference data only by default, safe for repeated deploy seeding. |
+| `database/seeders/ReferenceSeeder.php` | Added | Idempotently create confirmed departments and environment-configured CEO. |
+| `database/seeders/DemoSeeder.php` | Added | Add non-production roster and starter skills with stable example.test emails. |
+| `config/seeding.php` | Added | Read CEO and demo credentials through Laravel configuration. |
+| `.env.example` | Modified | Document `CEO_EMAIL`, `CEO_PASSWORD`, and `DEMO_PASSWORD` without values. |
+| `tests/Feature/DatabaseSeedersTest.php` | Added | Cover repeat runs, roster relationships, counts, and production guard. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record implemented scope and the missing dependency verification blocker; task remains unchecked. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record P1.5 seed data, contracts, tests, and remaining verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A. Seeders use existing `departments`, `users`, and `skills` tables. `stage_templates` remain deferred until P8, when their table is introduced; demo tasks remain deferred until P2 task schema exists.
+
+### Business logic & behavior
+- `php artisan db:seed` creates Design, Accounts, Content, Dev, and one CEO; missing CEO credentials stop seeding before writes.
+- `php artisan db:seed --class="Database\\Seeders\\DemoSeeder"` adds four leaders, two employees per department, and Laravel, Flutter, UI/UX, Social Media, Copywriting, and Video Editing skills.
+- Demo users use stable `example.test` email addresses, `DEMO_PASSWORD`, department membership, and manager links; reruns preserve records. Demo seeding throws in production before any database write.
+
+### Return types / contracts
+N/A
+
+### Tests
+- Added `DatabaseSeedersTest` for reference and demo repeatability, roster links/counts, and production rejection.
+- `php artisan test --compact` could not start: PHPUnit reports it cannot open `C:\Users\HP\Xinfinity\XTasks\vendor\autoload.php`.
+- Pint passed for all changed PHP files. P1.5 remains unchecked until tests run successfully.
+
+### Breaking changes / migration steps
+`php artisan db:seed` no longer creates `test@example.com`. Set `CEO_EMAIL` and `CEO_PASSWORD` before running it. Run DemoSeeder explicitly only in a non-production environment and set `DEMO_PASSWORD`.
+
+### Deviations from SRS / open questions
+- SRS and `docs/Database.md` define no skill names or demo roster. Used the six skills and four-department roster requested by the user; CEO name follows the SRS sample `Ahmed Samir`.
+- Relied on the proposed SRS rule that each person belongs to one department; each demo leader and employee is assigned to one department.
+- Skills are demo-only because production reference skills are not specified. Stage templates and demo tasks are deferred until their schemas exist in P8 and P2 respectively.
+- Verification is incomplete because PHPUnit cannot open `vendor/autoload.php`; todo remains unchecked.
+
 ## [2026-12-14 16:04] Remove the auth scaffold route
 
 **Task:** P1.4: Implement Sanctum authentication (`POST /auth/login`, `POST /auth/logout`, `GET /me`)
