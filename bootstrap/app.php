@@ -1,11 +1,11 @@
 <?php
 
+use App\Support\ApiEnvelope;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use App\Support\ApiEnvelope;
-use Illuminate\Auth\AuthenticationException;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -16,6 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -41,12 +42,16 @@ return Application::configure(basePath: dirname(__DIR__))
             ? ApiEnvelope::error('not_found', 'Not found.', 404) : null);
 
         $exceptions->render(fn (TooManyRequestsHttpException $e, Request $r) => $r->is('api/*')
-            ? ApiEnvelope::error('too_many_requests', 'Too many requests.', 429) : null);
+            ? ApiEnvelope::error('rate_limited', 'Too many requests.', 429) : null);
 
         $exceptions->render(fn (HttpExceptionInterface $e, Request $r) => $r->is('api/*')
-            ? ApiEnvelope::error('http_error', $e->getMessage() ?: 'Request failed.', $e->getStatusCode()) : null);
+            ? ApiEnvelope::error(
+                $e->getStatusCode() === 500 ? 'server_error' : 'http_error',
+                $e->getStatusCode() === 500 ? 'Something went wrong.' : ($e->getMessage() ?: 'Request failed.'),
+                $e->getStatusCode(),
+            ) : null);
 
-        // Hide internals in production; keep Laravel's debug output locally.
-        $exceptions->render(fn (Throwable $e, Request $r) => $r->is('api/*') && ! config('app.debug')
+        // API failures keep one generic shape even in local debug mode.
+        $exceptions->render(fn (Throwable $e, Request $r) => $r->is('api/*')
             ? ApiEnvelope::error('server_error', 'Something went wrong.', 500) : null);
     })->create();
