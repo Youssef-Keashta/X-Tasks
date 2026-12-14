@@ -1,3 +1,128 @@
+## [2026-12-14 14:30] Match model mass-assignment style
+
+**Task:** Follow the provided `User.php` model style
+**SRS reference:** `docs/Database.md` > Schema: people
+**Type:** Refactored
+
+### Summary
+Changed `User`, `Department`, and `Skill` from Laravel `Fillable`/`Hidden` class attributes to protected `$fillable` and `$hidden` properties inside each model, matching the provided example. The allowed and hidden attribute lists, casts, traits, relationships, and timestamp behavior remain unchanged.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Models/User.php` | Modified | Move mass-assignment and serialization settings into in-class properties. |
+| `app/Models/Department.php` | Modified | Move the fillable list into the model class. |
+| `app/Models/Skill.php` | Modified | Move the fillable list into the model class. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the style-only refactor and verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A; the refactor preserves the existing fillable and hidden fields.
+
+### Return types / contracts
+N/A
+
+### Tests
+- `php artisan test`: 23 tests and 33 assertions passed.
+- Pint passed on all three changed models.
+- `git diff --check` passed.
+
+### Breaking changes / migration steps
+None.
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-14 14:19] Record P1.3 proposed data rules
+
+**Task:** P1.3: Create P1 migrations and models (`departments`, `users`, `skills`, `skill_user`)
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; Retention and deletion
+**Type:** Modified
+
+### Summary
+This append-only note records two SRS rules marked proposed that P1.3 implements through the approved people schema: each user has one department, and user removal uses soft deletes. The migration follows `docs/Database.md` and preserves user rows when they are soft-deleted.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/AGENT_CHANGELOG.md` | Modified | Record each proposed SRS rule used by the P1.3 migration. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+- `users.department_id` is a single nullable department FK.
+- `users.deleted_at` supports soft deletes; removal does not purge the user row.
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- Covered by `PeopleRelationshipsTest`; the full suite passed with 23 tests and 33 assertions.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- These two behaviors are marked proposed in the SRS and were implemented as working defaults, as required by AGENTS.md.
+
+## [2026-12-14 14:16] Add people schema and relationships
+
+**Task:** P1.3: Create P1 migrations and models (`departments`, `users`, `skills`, `skill_user`)
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/Database.md` > Schema: people
+**Type:** Added
+
+### Summary
+Added one reversible migration for departments, people profile fields, skills, and the user-skill pivot, while preserving Laravel's existing base migration. Added `Department` and `Skill` models and extended `User` with Sanctum tokens, soft deletes, the `Role` cast, and the documented relationships. The schema follows `docs/Database.md`: `manager_id` and boolean `out_of_office`, with no out-of-office date columns.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_14_140000_create_people_schema.php` | Added | Creates departments, adds people fields/FKs/indexes to users, and creates skills and skill_user. |
+| `app/Models/User.php` | Modified | Adds `Role`/profile casts, Sanctum tokens, soft deletes, and department/reporting/skill relationships. |
+| `app/Models/Department.php` | Added | Defines the department leader and member relationships. |
+| `app/Models/Skill.php` | Added | Defines skill membership; disables timestamps because the table has none. |
+| `tests/Feature/PeopleRelationshipsTest.php` | Added | Covers department leader/member, manager, skill, and soft-delete behavior. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Corrects the schema criteria to `manager_id` and boolean `out_of_office`; marks P1.3 complete. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Records schema, rollback, relationship, and verification details. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+- Added `departments` (`name` unique, nullable `leader_id` FK) and `skills` (`name` unique), plus `skill_user` with a composite primary key and cascading FKs.
+- Added nullable `phone`, `department_id`, `manager_id`, `job_title`, `job_description`, `photo_path`, and `joined_at`; added `role` defaulting to `employee`, work-hour defaults, boolean `out_of_office` defaulting false, and `deleted_at` to `users`.
+- Added `idx_users_department` and `idx_users_manager`; narrowed `users.name` to 150 and `users.email` to 180 characters per the database spec.
+- **Rollback notes:** The migration removes the new tables and user columns and widens `name`/`email` to the original Laravel scaffold lengths. Rolling back deletes data stored in the added people fields and tables; it preserves the original `users` table and Laravel auth columns.
+
+### Business logic & behavior
+- `User::reportsTo()` uses the `manager_id` column; `Department::leader()` uses `leader_id`.
+- `User` soft deletes leave the row and its relationships available through `withTrashed()`.
+- `Role` is cast to the backed enum added in P1.2.
+
+### Return types / contracts
+- `User`, `Department`, and `Skill` expose Eloquent `BelongsTo`, `HasMany`, and `BelongsToMany` relationships for the people schema.
+
+### Tests
+- `php artisan test`: 23 tests and 33 assertions passed.
+- `migrate:fresh` and `migrate:rollback` both passed against SQLite `:memory:` in one process.
+- Pint passed on changed PHP files; `git diff --check` passed.
+
+### Breaking changes / migration steps
+- Existing `users.name` values over 150 characters or emails over 180 characters must be shortened before applying the migration; the migration does not truncate values.
+
+### Deviations from SRS / open questions
+- Followed `docs/Database.md` as directed: `manager_id` and boolean `out_of_office`. The todo's `reports_to` and `out_of_office_*` references were corrected; date fields are deferred unless the SRS adds them.
+- Laravel scaffold columns `email_verified_at` and `remember_token` remain because the migration preserves the existing users table.
+
 ## [2026-12-14 13:57] Align the P1.3 todo with the SRS role name
 
 **Task:** P1.2: Create core PHP backed enums
