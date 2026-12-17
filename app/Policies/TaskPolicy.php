@@ -24,8 +24,10 @@ class TaskPolicy
         $visible = $this->has($user, Permission::TasksUpdateAll)
             || $task->creator_id === $user->id
             || $task->assignee_id === $user->id
-            || $task->watchers()->whereKey($user->id)->exists()
-            || $this->leadsTaskTeam($user, $task);
+            || $this->leadsTaskTeam($user, $task)
+            || ($task->relationLoaded('watchers')
+                ? $task->watchers->contains('id', $user->id)
+                : $task->watchers()->whereKey($user->id)->exists());
 
         return $visible ? Response::allow() : Response::denyAsNotFound();
     }
@@ -33,7 +35,7 @@ class TaskPolicy
     /** Determine whether a user may edit task details. */
     public function update(User $user, Task $task): bool
     {
-        return $this->view($user, $task) && (($this->has($user, Permission::TasksUpdateOwn) && $task->creator_id === $user->id)
+        return $this->view($user, $task)->allowed() && (($this->has($user, Permission::TasksUpdateOwn) && $task->creator_id === $user->id)
             || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
             || $this->has($user, Permission::TasksUpdateAll));
     }
@@ -63,7 +65,7 @@ class TaskPolicy
     /** Determine whether a user may manage other task watchers. */
     public function manageWatchers(User $user, Task $task): bool
     {
-        return $this->view($user, $task)
+        return $this->view($user, $task)->allowed()
             && ($task->creator_id === $user->id
                 || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
                 || $this->has($user, Permission::TasksUpdateAll));

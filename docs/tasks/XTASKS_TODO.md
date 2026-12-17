@@ -58,8 +58,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
 ## Phase 2 (P2): Clients, Projects, Tasks, Subtasks & Watchers
 *Release 1 | Needs: P1*
 
-- [x] **P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)**
-  - **Progress:** Migration and seeding succeeded. Removed premature `stages` foreign key and refreshed task in test before checking database defaults. Latest test run still failed; rerun after this fix and rollback verification remain required.
+- [ ] **P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)**
+  - **Progress:** Audit removed duplicate task foreign keys. Re-run migration fresh/rollback after installing dependencies; prior successful fresh/seed output predates this correction.
   - **Success criteria:**
     - Migrations match `docs/Database.md > Schema: tasks` (`DATE` for `start_date`/`due_date`, `needs_review` default `true`, soft deletes on `tasks`, indexes).
     - Models (`Client`, `Project`, `Task`, `Subtask`) define relationships, enum casts (`TaskStatus`, `TaskPriority`), and soft deletes on `Task`.
@@ -76,8 +76,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature/Unit test verifies: unrelated employee gets `404` on `GET /tasks/{id}`; watcher gets `200` on `GET` but `403` on `PATCH`; team leader of another department gets `404`; CEO gets `200` on all.
 
-- [x] **P2.3: Implement Task CRUD & list endpoints (`GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`)**
-  - **Verification:** User reports all tests and Pint pass after correcting the visibility test fixture.
+- [ ] **P2.3: Implement Task CRUD & list endpoints (`GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`)**
+  - **Progress:** Audit fixes add nullable-date, partial-date, scope, query-count, timestamp-precision, and resource-field coverage. Focused tests and Pint remain pending in this environment.
   - **Success criteria:**
     - `GET /tasks` supports `scope=mine|assigned|team` (excludes personal tasks) and `scope=personal` (To-Do list: `creator_id == assignee_id`), with pagination `meta` envelope; `POST /tasks` defaults `priority=medium`, `weight=10`, `due_date=null` for personal tasks.
     - `POST /tasks` validates via Form Request (whitelisted fields, `DATE` format, assignee/client/project/watchers), sets creator from auth user, and returns `201`.
@@ -85,8 +85,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature tests cover: creating a task with subtasks & watchers, listing with `scope=mine` pagination `meta`, updating dates/assignee, validation failures (`422`), and policy enforcement (`404`/`403`).
 
-- [x] **P2.4: Implement Subtasks & Watchers endpoints**
-  - **Verification:** User reports all tests and Pint pass. Follow/unfollow is deferred to P9 per user decision.
+- [ ] **P2.4: Implement Subtasks & Watchers endpoints**
+  - **Progress:** Audit fixes hide inaccessible POST targets with 404. New regression tests and Pint remain pending in this environment. Follow/unfollow is deferred to P9 per user decision.
   - **Success criteria:**
     - Subtasks: `POST /tasks/{id}/subtasks`, `PATCH /subtasks/{id}`, `DELETE /subtasks/{id}` (gated by `TaskPolicy`; ticking all subtasks does not auto-move task to Review).
     - Watchers (manage others): `POST /tasks/{id}/watchers` and `DELETE /tasks/{id}/watchers/{userId}` let creator, team leader (own team), or CEO add/remove other users as watchers.

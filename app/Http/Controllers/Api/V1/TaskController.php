@@ -13,6 +13,7 @@ use App\Http\Resources\TaskResource;
 use App\Models\Subtask;
 use App\Models\Task;
 use App\Traits\ApiResponse;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,7 +27,9 @@ class TaskController extends Controller
     public function index(TaskListRequest $request): JsonResponse
     {
         $user = $request->user();
-        $query = Task::query()->with(['project', 'assignee.department', 'creator']);
+        $query = Task::query()->with(['project', 'client', 'assignee.department', 'creator', 'watchers:id'])
+            ->withCount('subtasks')
+            ->withCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]);
         $query->where(function ($scope) use ($request, $user): void {
             match ($request->validated('scope')) {
                 'mine' => $scope->where('assignee_id', $user->id)->whereColumn('creator_id', '!=', 'assignee_id'),
@@ -43,9 +46,9 @@ class TaskController extends Controller
     /** Show a task only when policy grants visibility. */
     public function show(Task $task): JsonResponse
     {
-        Gate::authorize('view', $task);
+        Gate::authorize('view', $task->load('watchers:id'));
 
-        return $this->success(TaskResource::make($task->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve(request()));
+        return $this->success(TaskResource::make($task->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve(request()));
     }
 
     /** Create a task with authenticated creator and validated watchers. */
@@ -62,13 +65,13 @@ class TaskController extends Controller
         $task = Task::create($data);
         $task->watchers()->sync($watcherIds);
 
-        return $this->created(TaskResource::make($task->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve($request));
+        return $this->created(TaskResource::make($task->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve($request));
     }
 
     /** Update an authorized task only when its loaded timestamp still matches. */
     public function update(UpdateTaskRequest $request, Task $task): JsonResponse
     {
-        if ($task->updated_at?->timestamp !== strtotime($request->validated('updated_at'))) {
+        if (! $task->updated_at?->equalTo(Carbon::parse($request->validated('updated_at')))) {
             return $this->error('invalid_transition', 'The task changed since it was loaded.', 409);
         }
 
@@ -79,7 +82,7 @@ class TaskController extends Controller
         }
         $task->update($data);
 
-        return $this->success(TaskResource::make($task->refresh()->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve($request));
+        return $this->success(TaskResource::make($task->refresh()->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve($request));
     }
 
     /** Soft-delete a visible task the user may edit. */

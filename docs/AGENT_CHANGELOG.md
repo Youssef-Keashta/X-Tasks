@@ -1,3 +1,130 @@
+## [2026-12-17 00:00] Allow nullable task dates in PATCH validation
+
+**Task:** Phase 2 correctness review > partial date validation
+**SRS reference:** `docs/Database.md` > Schema: tasks
+**Type:** Fixed
+
+### Summary
+Guarded date ordering so it runs only when both effective dates are non-null. Added regression tests proving clients can set a start date without a due date and clear an existing due date.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Modified | Skip ordering comparison when either effective date is null. |
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Cover start-date-only and due-date-clearing PATCH requests. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the nullable-date fix and pending verification. |
+
+### API changes (if any)
+`PATCH /tasks/{task}` accepts `due_date: null` and valid start-only updates.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Compare effective dates only when both exist.
+
+### Return types / contracts
+N/A
+
+### Tests
+- Added two regression tests. Run pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-17 00:00] Validate partial task start-date updates
+
+**Task:** Phase 2 correctness review > partial date validation
+**SRS reference:** `docs/Database.md` > Schema: tasks; `docs/SRS_AND_API.md` > API reference > Create a task
+**Type:** Fixed
+
+### Summary
+Updated `UpdateTaskRequest` to compare effective dates whenever either date appears in a PATCH. An omitted field now falls back to the stored task value, preventing `start_date` from moving past the existing `due_date`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Modified | Validate both date-only PATCH directions against persisted values. |
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Cover changing only `start_date` past stored `due_date`. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the bug fix and verification status. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Keep Phase 2 unchecked pending test and Pint rerun. |
+
+### API changes (if any)
+`PATCH /tasks/{task}` returns `422 validation_failed` when effective `due_date` precedes effective `start_date`.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Partial date updates validate the merged persisted and submitted date pair.
+
+### Return types / contracts
+N/A
+
+### Tests
+- Added regression test for start-date-only update beyond existing due date.
+- Test and Pint rerun pending; prior local environment lacked vendor dependencies and write access to one request file.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-17 00:00] Fix Phase 2 audit findings
+
+**Task:** Phase 2 correctness and security review
+**SRS reference:** `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist; `docs/SRS_AND_API.md` > Single tasks; `docs/Database.md` > Schema: tasks
+**Type:** Fixed
+
+### Summary
+Fixed confirmed Phase 2 review defects: duplicate task foreign keys, visibility responses, policy response truthiness, partial date validation, stale timestamp precision, and task resource N+1/missing fields. Added regression coverage for task scopes, query counts, invalid partial dates, and hidden subtask/watcher creation. Local tests and Pint could not complete because this environment lacks `vendor/autoload.php` and denied a write to `StoreSubtaskRequest.php`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_17_120000_create_task_schema.php` | Modified | Remove duplicate FK declarations already created by `constrained()`. |
+| `app/Policies/TaskPolicy.php` | Modified | Inspect `Response::allowed()` and reuse loaded watchers before querying. |
+| `app/Http/Requests/Tasks/StoreSubtaskRequest.php` | Modified | Return 404 for invisible parent tasks. |
+| `app/Http/Requests/Tasks/StoreWatcherRequest.php` | Modified | Return 404 for invisible parent tasks. |
+| `app/Http/Requests/Tasks/StoreTaskRequest.php` | Modified | Validate due/start ordering only when both dates are non-null. |
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Modified | Validate due date against persisted or changed start date. |
+| `app/Http/Controllers/Api/V1/TaskController.php` | Modified | Eager-load resource relations and compare full timestamp precision. |
+| `app/Http/Resources/TaskResource.php` | Modified | Add overdue, personal, and calculated progress fields. |
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Cover assigned/team scopes, query bounds, and partial date validation. |
+| `tests/Feature/TaskSubtaskWatcherEndpointsTest.php` | Modified | Cover 404 for hidden subtask and watcher creation. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record review fixes and blocked verification. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Track outstanding verification and Phase 2 review completion status. |
+
+### API changes (if any)
+Task responses now include SRS fields `is_overdue`, `is_personal`, and `progress`. Hidden task targets on subtask/watcher creation return 404.
+
+### Data / schema changes (if any)
+- Removed redundant `tasks` foreign-key definitions; `foreignId()->constrained()` remains the sole declaration.
+- **Rollback notes:** No data changes; migration schema now has one FK per relation.
+
+### Business logic & behavior
+- Due date cannot precede an existing start date on partial updates.
+- Stale-write comparison now checks Carbon datetime equality, including subsecond precision.
+- `is_overdue` applies to `todo` and `in_progress` tasks with a past due date; `progress` is completed subtasks divided by all subtasks, with done tasks at 100%.
+
+### Return types / contracts
+`TaskResource` adds three calculated response fields required by the SRS task payload.
+
+### Tests
+- Added assertions for scopes, bounded task list queries, partial date validation, and hidden POST endpoints.
+- Focused tests did not start: `vendor/autoload.php` is unavailable in this environment.
+- Pint could not write `StoreSubtaskRequest.php`; formatting remains pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- None. Follow/unfollow remains deferred to P9 per user direction.
+
 ## [2026-12-17 00:00] Complete P2.4 verification
 
 **Task:** P2.4: Implement Subtasks & Watchers endpoints

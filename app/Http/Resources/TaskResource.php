@@ -29,6 +29,12 @@ class TaskResource extends JsonResource
             'client' => $this->client ? ['id' => $this->client->id, 'name' => $this->client->name] : null,
             'start_date' => $this->start_date?->toDateString(),
             'due_date' => $this->due_date?->toDateString(),
+            'is_overdue' => (bool) (in_array($this->status?->value, ['todo', 'in_progress'], true)
+                && $this->due_date?->isBefore(today())),
+            'is_personal' => $this->creator_id === $this->assignee_id,
+            'progress' => $this->status?->value === 'done'
+                ? 100
+                : ($this->subtasks_count ? (int) round($this->done_subtasks_count * 100 / $this->subtasks_count) : 0),
             'repeat' => $this->repeat_rule,
             'assignee' => $this->person($this->assignee),
             'creator' => $this->person($this->creator),

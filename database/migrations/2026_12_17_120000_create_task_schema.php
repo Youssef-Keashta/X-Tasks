@@ -54,11 +54,6 @@ return new class extends Migration
             $table->index(['creator_id', 'status', 'due_date'], 'idx_tasks_creator');
             $table->index(['status', 'due_date'], 'idx_tasks_status_due');
             $table->index('project_id', 'idx_tasks_project');
-            $table->foreign('project_id')->references('id')->on('projects');
-            $table->foreign('client_id')->references('id')->on('clients');
-            $table->foreign('creator_id')->references('id')->on('users');
-            $table->foreign('assignee_id')->references('id')->on('users');
-            $table->foreign('approved_by')->references('id')->on('users');
         });
 
         Schema::create('subtasks', function (Blueprint $table): void {

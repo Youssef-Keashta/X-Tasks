@@ -20,6 +20,7 @@ class TaskSubtaskWatcherEndpointsTest extends TestCase
         $assignee = User::factory()->create(['role' => Role::Employee]);
         $outsider = User::factory()->create(['role' => Role::Employee]);
         $task = Task::create(['title' => 'Task', 'creator_id' => $creator->id, 'assignee_id' => $assignee->id]);
+        $this->actingAs($outsider)->postJson("/api/v1/tasks/{$task->id}/subtasks", ['title' => 'Probe'])->assertNotFound();
         $subtaskId = $this->actingAs($assignee)->postJson("/api/v1/tasks/{$task->id}/subtasks", ['title' => 'Step'])
             ->assertCreated()->json('data.id');
 
@@ -37,6 +38,7 @@ class TaskSubtaskWatcherEndpointsTest extends TestCase
         $watcher = User::factory()->create(['role' => Role::Employee]);
         $task = Task::create(['title' => 'Task', 'creator_id' => $creator->id, 'assignee_id' => $assignee->id]);
 
+        $this->actingAs($watcher)->postJson("/api/v1/tasks/{$task->id}/watchers", ['user_id' => $creator->id])->assertNotFound();
         $this->actingAs($creator)->postJson("/api/v1/tasks/{$task->id}/watchers", ['user_id' => 99999])
             ->assertUnprocessable();
         $this->actingAs($creator)->postJson("/api/v1/tasks/{$task->id}/watchers", ['user_id' => $watcher->id])->assertOk();
