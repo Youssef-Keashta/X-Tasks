@@ -23,7 +23,8 @@ class UpdateTaskRequest extends FormRequest
     {
         $task = $this->route('task');
 
-        throw new AuthorizationException('This action is unauthorized.', null, $this->user()->can('view', $task) ? 403 : 404);
+        throw (new AuthorizationException('This action is unauthorized.'))
+            ->withStatus($this->user()->can('view', $task) ? 403 : 404);
     }
 
     /** Return accepted task update fields. */

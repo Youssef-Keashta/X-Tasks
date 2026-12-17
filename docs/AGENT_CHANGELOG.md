@@ -1,3 +1,129 @@
+## [2026-12-17 00:00] Complete P2.4 verification
+
+**Task:** P2.4: Implement Subtasks & Watchers endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/SRS_AND_API.md` > API reference > Tasks
+**Type:** Modified
+
+### Summary
+The user confirms all tests and Pint pass after the authorization exception fix. Marked P2.4 complete and updated the todo to defer follow/unfollow to P9, per the user's resolution of the roadmap conflict.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Mark P2.4 complete and explicitly defer follow/unfollow to P9. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record final test and formatting verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User confirms full `php artisan test` suite passes.
+- User confirms Pint passes.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Follow/unfollow is deferred to P9 by user decision, resolving the roadmap and endpoint-table conflict.
+
+## [2026-12-17 00:00] Fix hidden subtask authorization response
+
+**Task:** P2.4: Implement Subtasks & Watchers endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Fixed
+
+### Summary
+The user-run suite reported 40 passing tests and one failure because `AuthorizationException` received the HTTP status in its previous-exception argument. Both task and subtask update requests now set the status through `withStatus()`, preserving 404 for invisible resources and 403 for visible unauthorized resources.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/UpdateSubtaskRequest.php` | Modified | Set authorization status through the exception's status API. |
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Modified | Correct the same constructor misuse in task update authorization. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record test failure and correction. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Leave P2.4 pending rerun. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Invisible task/subtask targets retain 404 behavior; visible unauthorized updates retain 403.
+
+### Return types / contracts
+N/A
+
+### Tests
+- User-provided full suite: 40 passed, one failed at outsider subtask update.
+- Pint reported successful per user, before this fix; rerun required for changed files.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Follow/unfollow deferred to P9 per user decision.
+
+## [2026-12-17 00:00] Add subtask and watcher endpoints
+
+**Task:** P2.4: Implement Subtasks & Watchers endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/SRS_AND_API.md` > API reference > Tasks
+**Type:** Added
+
+### Summary
+Added task subtask creation, completion toggling, and deletion, plus creator/team-leader/CEO watcher management. Subtask changes do not move task status, and watcher additions avoid duplicate pivot rows. Follow/unfollow is deferred to P9 per the user's resolution of the roadmap conflict.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/StoreSubtaskRequest.php` | Added | Validate subtask creation and policy access. |
+| `app/Http/Requests/Tasks/UpdateSubtaskRequest.php` | Added | Validate completion toggles and hide invisible parent tasks. |
+| `app/Http/Requests/Tasks/StoreWatcherRequest.php` | Added | Validate watcher target and management policy. |
+| `app/Http/Controllers/Api/V1/TaskController.php` | Modified | Add subtask and watcher endpoint actions. |
+| `app/Policies/TaskPolicy.php` | Modified | Add watcher-management permission. |
+| `routes/api.php` | Modified | Register authenticated and rate-limited subtask and watcher routes. |
+| `tests/Feature/TaskSubtaskWatcherEndpointsTest.php` | Added | Cover subtask actions, watcher management, and invalid watcher IDs. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record P2.4 implementation and pending verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record P2.4 routes, rules, and verification status. |
+
+### API changes (if any)
+**`POST /tasks/{task}/subtasks`**: Create a checklist item. Authenticated; requires `tasks.update.own` assignee or own-team/all scope; returns 201.
+**`PATCH /subtasks/{subtask}`**: Set `is_done` boolean. Authenticated; requires task status-change permission; returns 200.
+**`DELETE /subtasks/{subtask}`**: Delete checklist item. Authenticated; requires task status-change permission; returns 200.
+**`POST /tasks/{task}/watchers`**: Add `user_id` watcher. Authenticated; task creator, own team leader, or CEO; returns 200.
+**`DELETE /tasks/{task}/watchers/{userId}`**: Remove watcher. Authenticated; task creator, own team leader, or CEO; returns 200.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- Invisible task access returns 404; visible tasks without action permission return 403.
+- Toggling all subtasks does not change task status.
+- Follow/unfollow remains deferred to P9 by user direction.
+
+### Return types / contracts
+Responses use the existing API envelope and return subtask `id`, `title`, and `is_done` fields.
+
+### Tests
+- Added feature coverage for assignee subtask create/toggle/delete, outsider denial, watcher add/remove, and watcher validation.
+- Pint and test run pending; user will verify.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Follow/unfollow appears under P2.4 todo/API endpoints and P9 roadmap. Per user decision, defer it to P9.
+
 ## [2026-12-17 00:00] Complete P2.3 verification
 
 **Task:** P2.3: Implement Task CRUD & list endpoints
@@ -471,6 +597,45 @@ Run the new migration to create the P2 task tables.
 ### Deviations from SRS / open questions
 - Reuses `App\Enums\Priority` as directed. Weight is computed from priority as directed. No schema column stores weight.
 - Repeat is represented by the agreed string values (`never`, `daily`, `weekly`, `biweekly`, `monthly`) from the current schema docs.
+
+## [2026-12-17 13:37] Clarify P2.4 Subtasks, Follow, and Watchers endpoints
+
+**Task:** P2.4: Implement Subtasks & Watchers endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > API reference > Endpoints
+**Type:** Modified
+
+### Summary
+Clarified P2.4 in `docs/tasks/XTASKS_TODO.md` to explicitly separate self-service follow/unfollow (`/follow`) from creator/leader watcher management (`/watchers`), alongside the subtask endpoints.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Spelled out exact subtask, `/follow`, and `/watchers` endpoints and permission rules under P2.4. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Logged this TODO clarification. |
+
+### API changes (if any)
+N/A (TODO clarification only; no code implemented).
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- `POST/DELETE /tasks/{id}/follow`: current user adds/removes themselves as a watcher on a viewable task.
+- `POST/DELETE /tasks/{id}/watchers` (`/{userId}`): creator, team leader (own team), or CEO adds/removes other users as watchers.
+
+### Return types / contracts
+N/A
+
+### Tests
+N/A (documentation-only change).
+
+### Breaking changes / migration steps
+- None.
+
+### Deviations from SRS / open questions
+- `docs/SRS_AND_API.md` lists `/follow` but not `/watchers`; both are now required by P2.4.
+
+---
 
 ## [2026-12-15 15:27] Change task repeat_rule from JSON to string enum
 

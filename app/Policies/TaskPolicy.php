@@ -60,6 +60,15 @@ class TaskPolicy
             && ($this->has($user, Permission::TasksUpdateAll) || $this->leadsTaskTeam($user, $task));
     }
 
+    /** Determine whether a user may manage other task watchers. */
+    public function manageWatchers(User $user, Task $task): bool
+    {
+        return $this->view($user, $task)
+            && ($task->creator_id === $user->id
+                || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
+                || $this->has($user, Permission::TasksUpdateAll));
+    }
+
     /** Check whether the user's role grants a permission key. */
     private function has(User $user, Permission $permission): bool
     {

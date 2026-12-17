@@ -3,13 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tasks\StoreSubtaskRequest;
 use App\Http\Requests\Tasks\StoreTaskRequest;
+use App\Http\Requests\Tasks\StoreWatcherRequest;
 use App\Http\Requests\Tasks\TaskListRequest;
+use App\Http\Requests\Tasks\UpdateSubtaskRequest;
 use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
+use App\Models\Subtask;
 use App\Models\Task;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /** Handle task CRUD endpoints from SRS and API > API reference > Tasks. */
@@ -85,5 +90,49 @@ class TaskController extends Controller
         $task->delete();
 
         return $this->success(null, 'Task deleted.');
+    }
+
+    /** Add a checklist item to a task. */
+    public function storeSubtask(StoreSubtaskRequest $request, Task $task): JsonResponse
+    {
+        $subtask = $task->subtasks()->create(['title' => $request->validated('title')]);
+
+        return $this->created(['id' => $subtask->id, 'title' => $subtask->title, 'is_done' => $subtask->is_done]);
+    }
+
+    /** Toggle a checklist item's completion without changing task status. */
+    public function updateSubtask(UpdateSubtaskRequest $request, Subtask $subtask): JsonResponse
+    {
+        $subtask->update($request->validated());
+
+        return $this->success(['id' => $subtask->id, 'title' => $subtask->title, 'is_done' => $subtask->is_done]);
+    }
+
+    /** Delete a checklist item from a task the user may change. */
+    public function destroySubtask(Request $request, Subtask $subtask): JsonResponse
+    {
+        abort_unless($request->user()->can('view', $subtask->task), 404);
+        Gate::authorize('changeStatus', $subtask->task);
+        $subtask->delete();
+
+        return $this->success(null, 'Subtask deleted.');
+    }
+
+    /** Add a user as a task watcher when the caller manages task watchers. */
+    public function storeWatcher(StoreWatcherRequest $request, Task $task): JsonResponse
+    {
+        $task->watchers()->syncWithoutDetaching([$request->validated('user_id')]);
+
+        return $this->success(null, 'Watcher added.');
+    }
+
+    /** Remove a user from a task's watcher list. */
+    public function destroyWatcher(Request $request, Task $task, int $userId): JsonResponse
+    {
+        abort_unless($request->user()->can('view', $task), 404);
+        Gate::authorize('manageWatchers', $task);
+        $task->watchers()->detach($userId);
+
+        return $this->success(null, 'Watcher removed.');
     }
 }
