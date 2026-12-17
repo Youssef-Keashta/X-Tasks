@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Tasks\StoreTaskRequest;
+use App\Http\Requests\Tasks\TaskListRequest;
+use App\Http\Requests\Tasks\UpdateTaskRequest;
+use App\Http\Resources\TaskResource;
+use App\Models\Task;
+use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Gate;
+
+/** Handle task CRUD endpoints from SRS and API > API reference > Tasks. */
+class TaskController extends Controller
+{
+    use ApiResponse;
+
+    /** List tasks in the requested user scope with paginated eager-loaded resources. */
+    public function index(TaskListRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $query = Task::query()->with(['project', 'assignee.department', 'creator']);
+        $query->where(function ($scope) use ($request, $user): void {
+            match ($request->validated('scope')) {
+                'mine' => $scope->where('assignee_id', $user->id)->whereColumn('creator_id', '!=', 'assignee_id'),
+                'assigned' => $scope->where('creator_id', $user->id)->whereColumn('creator_id', '!=', 'assignee_id'),
+                'personal' => $scope->where('creator_id', $user->id)->whereColumn('creator_id', 'assignee_id'),
+                'team' => $scope->whereHas('assignee.department', fn ($department) => $department->where('leader_id', $user->id))
+                    ->whereColumn('creator_id', '!=', 'assignee_id'),
+            };
+        });
+
+        return $this->paginated($query->latest()->paginate(min((int) $request->input('per_page', 20), 50)), TaskResource::class);
+    }
+
+    /** Show a task only when policy grants visibility. */
+    public function show(Task $task): JsonResponse
+    {
+        Gate::authorize('view', $task);
+
+        return $this->success(TaskResource::make($task->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve(request()));
+    }
+
+    /** Create a task with authenticated creator and validated watchers. */
+    public function store(StoreTaskRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $watcherIds = $data['watcher_ids'] ?? [];
+        unset($data['watcher_ids']);
+        $data['creator_id'] = $request->user()->id;
+        $data['priority'] ??= 'medium';
+        $data['repeat_rule'] = $data['repeat'] ?? 'never';
+        unset($data['repeat']);
+
+        $task = Task::create($data);
+        $task->watchers()->sync($watcherIds);
+
+        return $this->created(TaskResource::make($task->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve($request));
+    }
+
+    /** Update an authorized task only when its loaded timestamp still matches. */
+    public function update(UpdateTaskRequest $request, Task $task): JsonResponse
+    {
+        if ($task->updated_at?->timestamp !== strtotime($request->validated('updated_at'))) {
+            return $this->error('invalid_transition', 'The task changed since it was loaded.', 409);
+        }
+
+        $data = $request->safe()->except('updated_at');
+        if (array_key_exists('repeat', $data)) {
+            $data['repeat_rule'] = $data['repeat'];
+            unset($data['repeat']);
+        }
+        $task->update($data);
+
+        return $this->success(TaskResource::make($task->refresh()->load(['project', 'client', 'assignee', 'creator', 'watchers', 'subtasks']))->resolve($request));
+    }
+
+    /** Soft-delete a visible task the user may edit. */
+    public function destroy(Task $task): JsonResponse
+    {
+        Gate::authorize('view', $task);
+        Gate::authorize('update', $task);
+        $task->delete();
+
+        return $this->success(null, 'Task deleted.');
+    }
+}

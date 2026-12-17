@@ -5,28 +5,37 @@ namespace App\Policies;
 use App\Enums\Permission;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * Enforces task visibility and actions from SRS and API > Roles and permissions.
  */
 class TaskPolicy
 {
-    /** Determine whether a user may view a task without exposing its existence. */
-    public function view(User $user, Task $task): bool
+    /** Determine whether a user may create a single task. */
+    public function create(User $user): bool
     {
-        return $this->has($user, Permission::TasksUpdateAll)
+        return $this->has($user, Permission::TasksCreate);
+    }
+
+    /** Determine whether a user may view a task without exposing its existence. */
+    public function view(User $user, Task $task): Response
+    {
+        $visible = $this->has($user, Permission::TasksUpdateAll)
             || $task->creator_id === $user->id
             || $task->assignee_id === $user->id
             || $task->watchers()->whereKey($user->id)->exists()
             || $this->leadsTaskTeam($user, $task);
+
+        return $visible ? Response::allow() : Response::denyAsNotFound();
     }
 
     /** Determine whether a user may edit task details. */
     public function update(User $user, Task $task): bool
     {
-        return ($this->has($user, Permission::TasksUpdateOwn) && $task->creator_id === $user->id)
+        return $this->view($user, $task) && (($this->has($user, Permission::TasksUpdateOwn) && $task->creator_id === $user->id)
             || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
-            || $this->has($user, Permission::TasksUpdateAll);
+            || $this->has($user, Permission::TasksUpdateAll));
     }
 
     /** Determine whether a user may change task status or subtasks. */

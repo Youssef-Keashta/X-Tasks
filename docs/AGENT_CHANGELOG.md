@@ -1,3 +1,344 @@
+## [2026-12-17 00:00] Complete P2.3 verification
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > API conventions; `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Modified
+
+### Summary
+The user confirms the full test suite and Pint pass after the task visibility test fixture correction. Marked P2.3 complete in the task list.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Mark P2.3 complete after user verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record final test and formatter results. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User confirms `php artisan test` passes.
+- User confirms `./vendor/bin/pint` passes.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Stale timestamp updates use `409 invalid_transition` because API error conventions define no dedicated concurrency code.
+
+## [2026-12-17 00:00] Correct task visibility test fixture
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions
+**Type:** Fixed
+
+### Summary
+The latest user run reports Pint passed across 73 files, while one feature test failed because it expected a user to be invisible after assigning the task to that same user. The test now uses a separate unrelated user for the 404 checks.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Keep the new assignee distinct from the unrelated user used in visibility assertions. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record the observed test failure and fixture correction. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Keep P2.3 pending a clean test rerun. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User-run Pint passed across 73 files.
+- User-run `php artisan test` reported 38 passed and one failed due to the test fixture's user overlap.
+- Rerun after fixture correction is pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-17 00:00] Cover task reassignment and forbidden delete
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Modified
+
+### Summary
+Extended `TaskEndpointsTest` to assert task reassignment persists and a watcher who can view a task but cannot edit it receives 403 on delete. These cases close the identified feature-test gaps; the user will run Pint and the suite.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Cover assignee update persistence and visible-but-forbidden delete. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record added test coverage and pending user verification. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Keep P2.3 pending Pint and test results. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- Added reassignment assertion and watcher delete `403` assertion.
+- User will run Pint and `php artisan test`.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+N/A
+
+## [2026-12-17 00:00] Complete P2.3 formatting verification
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > API conventions; `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Modified
+
+### Summary
+Recorded the user-run Pint result for `StoreTaskRequest.php`: Pint fixed import ordering and strict type formatting. Together with the user's report that the full test suite passes, P2.3 verification requirements are satisfied.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/StoreTaskRequest.php` | Modified | Pint applied ordered imports and fully qualified strict types. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Mark P2.3 complete after user-reported passing tests and Pint. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record final verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reports full `php artisan test` suite passed.
+- User reports Pint fixed one style issue in `StoreTaskRequest.php`.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Stale timestamp updates use `409 invalid_transition` because the API error contract defines no separate concurrency code.
+
+## [2026-12-17 00:00] Record P2.3 test result
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Modified
+
+### Summary
+The user reports the full test suite passes after the task visibility fix. P2.3 remains unchecked because Pint could not write `StoreTaskRequest.php` in this environment; formatting verification is still required by `AGENTS.md`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record the passing test report and blocked Pint requirement. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record verification status without claiming completion. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reports `php artisan test` passes.
+- Pint attempted on changed P2.3 files but could not write `StoreTaskRequest.php` due to file permissions.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+N/A
+
+## [2026-12-17 00:00] Hide inaccessible task endpoints
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Fixed
+
+### Summary
+The user-run test suite showed 38 passing tests and a task visibility failure: inaccessible task detail returned 403 instead of 404. `TaskPolicy::view` now denies with a not-found response, and update authorization returns 404 for invisible tasks while retaining 403 for visible tasks the user cannot edit.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Policies/TaskPolicy.php` | Modified | Return 404 authorization denial for tasks outside a user's visibility scope. |
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Modified | Map invisible update targets to 404 and visible unauthorized targets to 403. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record user test failure and fix. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Keep P2.3 pending the user's rerun. |
+
+### API changes (if any)
+`GET` and `PATCH /tasks/{task}` now conceal inaccessible tasks with 404 as required.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Visible but non-editable task updates remain 403; invisible task detail and update requests return 404.
+
+### Return types / contracts
+`TaskPolicy::view` returns Laravel authorization `Response` to select the not-found status.
+
+### Tests
+- User-provided `php artisan test` output: 38 passed, one assertion failed on inaccessible task GET returning 403.
+- Test rerun after the policy fix is pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-17 00:00] Fix task endpoint test failures
+
+**Task:** P2.3: Implement Task CRUD & list endpoints
+**SRS reference:** `docs/SRS_AND_API.md` > Single tasks; `docs/SRS_AND_API.md` > API reference > Create a task; `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Fixed
+
+### Summary
+The user-run suite found two P2.3 test failures: task creation did not apply the documented default priority, and the stale-write test sent two writes within one timestamp second. Added the medium priority default and advanced test time before the first update so the stale timestamp becomes observably old.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Controllers/Api/V1/TaskController.php` | Modified | Default omitted task priority to `medium`. |
+| `tests/Feature/TaskEndpointsTest.php` | Modified | Advance Carbon test time to assert stale update conflict reliably. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record failure evidence and fixes. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+Task creation now persists `priority=medium` when omitted.
+
+### Return types / contracts
+N/A
+
+### Tests
+- User-run `php artisan test` reported 37 passing tests and 2 failures before these fixes.
+- Rerun pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+None.
+
+## [2026-12-17 00:00] Add task CRUD endpoints and tests
+
+**Task:** P2.3: Implement Task CRUD & list endpoints (`GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`)
+**SRS reference:** `docs/SRS_AND_API.md` > Single tasks; `docs/SRS_AND_API.md` > API conventions; `docs/SRS_AND_API.md` > API reference > Tasks; `docs/SRS_AND_API.md` > Security, concurrency and reliability checklist
+**Type:** Added
+
+### Summary
+Added authenticated task list, detail, create, update, and soft-delete endpoints. Requests validate fields and task scope; task lists exclude personal work from assigned scopes, paginate, and eager-load the resource relations. Endpoint tests are written but not run; the user will run Pint and tests.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Requests/Tasks/TaskListRequest.php` | Added | Validate list scope and pagination. |
+| `app/Http/Requests/Tasks/StoreTaskRequest.php` | Added | Whitelist and validate task creation fields. |
+| `app/Http/Requests/Tasks/UpdateTaskRequest.php` | Added | Validate edits, concurrency timestamp, and visibility/edit authorization. |
+| `app/Http/Controllers/Api/V1/TaskController.php` | Added | Implement task list, detail, create, update, and soft delete. |
+| `app/Policies/TaskPolicy.php` | Modified | Add create permission and require visibility before edits. |
+| `routes/api.php` | Modified | Register authenticated, rate-limited task routes. |
+| `tests/Feature/TaskEndpointsTest.php` | Added | Cover create defaults, list scopes/pagination, validation, updates, stale writes, visibility, and deletion. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record implementation and pending verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record P2.3 contracts and verification status. |
+
+### API changes (if any)
+**`GET /tasks`**: Authenticated paginated task scopes (`mine`, `assigned`, `team`, `personal`).
+- **Auth:** bearer token; 60 requests/minute per user
+- **Request:** query `scope` required; `page` and `per_page` optional; `per_page` 1–50
+- **Success response:** `200` + task resources and pagination metadata
+- **Error responses:** `401 unauthenticated`, `422 validation_failed`, `429 rate_limited`
+
+**`GET /tasks/{task}`**: Return visible task detail.
+- **Auth:** bearer token; task view policy
+- **Request:** route task ID
+- **Success response:** `200` + task detail resource
+- **Error responses:** `401 unauthenticated`, `404 not_found` when missing or invisible, `429 rate_limited`
+
+**`POST /tasks`**: Create a single task.
+- **Auth:** bearer token; `tasks.create`
+- **Request:** title required (max 200), assignee required, optional description, priority, dates, project/client IDs, repeat, watcher IDs
+- **Success response:** `201` + task detail resource
+- **Error responses:** `401 unauthenticated`, `403 forbidden`, `422 validation_failed`, `429 rate_limited`
+
+**`PATCH /tasks/{task}`**: Update authorized task details.
+- **Auth:** bearer token; visible task plus update policy
+- **Request:** `updated_at` required; optional whitelisted task details
+- **Success response:** `200` + updated task detail
+- **Error responses:** `401 unauthenticated`, `403 forbidden`, `404 not_found` when missing or invisible, `409 invalid_transition` for stale timestamps, `422 validation_failed`, `429 rate_limited`
+
+**`DELETE /tasks/{task}`**: Soft-delete an editable task.
+- **Auth:** bearer token; visible task plus update policy
+- **Request:** route task ID
+- **Success response:** `200` + null data
+- **Error responses:** `401 unauthenticated`, `403 forbidden`, `404 not_found` when missing or invisible, `429 rate_limited`
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- The authenticated user is always `creator_id`; personal tasks use the supplied self-assignee ID.
+- `mine`, `assigned`, and `team` exclude personal tasks; `personal` selects tasks where creator and assignee match.
+- `updated_at` guards against stale writes; task status remains outside update request fields.
+
+### Return types / contracts
+- Added three task Form Requests and `TaskController`; responses use existing `TaskResource` and `ApiEnvelope` pagination.
+
+### Tests
+- Added `TaskEndpointsTest` for create defaults, scopes, pagination, input validation, stale updates, visibility hiding, and soft delete.
+- Tests and Pint were not run per user instruction; user will run them.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- `updated_at` stale writes use existing `409 invalid_transition` envelope code because no separate concurrency code is defined in the API error table.
+- User-directed personal-task creation supplies the authenticated user's ID as `assignee_id`.
+
 ## [2026-12-17 00:00] Verify P2.2 task policy and resource
 
 **Task:** P2.2: Implement `TaskPolicy` and `TaskResource` with `permissions` object

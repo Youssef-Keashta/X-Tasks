@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * Builds the JSON envelope used by every API response (SRS and API > API conventions).
@@ -30,7 +31,7 @@ final class ApiEnvelope
      * A page of results: `data` is the list, `meta` is the pagination state plus any extra keys
      * (for example `unread_count` on the notifications list).
      *
-     * @param  class-string<\Illuminate\Http\Resources\Json\JsonResource>  $resource
+     * @param  class-string<JsonResource>  $resource
      */
     public static function paginated(
         LengthAwarePaginator $paginator,

@@ -5,6 +5,7 @@ namespace App\Traits;
 use App\Support\ApiEnvelope;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -35,7 +36,7 @@ trait ApiResponse
     /**
      * A page of results: `data` is the list, `meta` the pagination state.
      *
-     * @param  class-string<\Illuminate\Http\Resources\Json\JsonResource>  $resource
+     * @param  class-string<JsonResource>  $resource
      */
     protected function paginated(LengthAwarePaginator $paginator, string $resource, array $extraMeta = [], string $message = 'Success'): JsonResponse
     {
