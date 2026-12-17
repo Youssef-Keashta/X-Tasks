@@ -162,7 +162,7 @@ CREATE TABLE tasks (
   assignee_id      BIGINT UNSIGNED NULL,
   needs_review     TINYINT(1) NOT NULL DEFAULT 1,
   heads_up_days    TINYINT UNSIGNED NULL,                    -- 1, 2 or 7; staged only
-  repeat_rule      JSON NULL,
+  repeat_rule      VARCHAR(20) NOT NULL DEFAULT 'never',
   submitted_at     DATETIME NULL,
   approved_by      BIGINT UNSIGNED NULL,
   approved_at      DATETIME NULL,

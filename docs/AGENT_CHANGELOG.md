@@ -1,3 +1,134 @@
+## [2026-12-17 00:00] Add P2 task schema and models
+
+**Task:** P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)
+**SRS reference:** `docs/Database.md` > Schema: tasks; `docs/SRS_AND_API.md` > Business rules > Single tasks
+**Type:** Added
+
+### Summary
+Added the P2 clients, projects, tasks, subtasks, and task watchers schema, plus Eloquent models and user/task relationships. Task weight is not stored; it remains derived from priority as directed. P2.1 remains incomplete because the focused test could not start without `vendor/autoload.php`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_17_120000_create_task_schema.php` | Added | Create five P2 tables with documented dates, defaults, indexes, and foreign keys. |
+| `app/Models/Client.php` | Added | Add client project and task relationships. |
+| `app/Models/Project.php` | Added | Add project client and task relationships. |
+| `app/Models/Task.php` | Added | Add enum/date casts, task relationships, and soft deletes. |
+| `app/Models/Subtask.php` | Added | Add subtask task relationship and completion cast. |
+| `app/Models/User.php` | Modified | Add created, assigned, and watched task relationships. |
+| `tests/Feature/TaskSchemaTest.php` | Added | Cover P2 task defaults, relations, casts, and soft deletes. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Leave P2.1 unchecked and record blocked verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record implementation and verification status. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+- Added `clients`, `projects`, `tasks`, `subtasks`, and `task_watchers` per `docs/Database.md`.
+- **Rollback notes:** The migration drops these five new tables in dependency order. It does not alter existing tables.
+
+### Business logic & behavior
+- `Task` casts type, status, priority, dates, review flag, and timestamps. Repeat remains the agreed string value with default `never`.
+- Task weight is computed from priority and is not persisted.
+
+### Return types / contracts
+Added `Client`, `Project`, `Task`, and `Subtask` Eloquent model relationships.
+
+### Tests
+- User-provided `php artisan migrate:fresh --seed` output confirms migrations and demo seeding completed successfully.
+- User-provided `php artisan test` output shows 33 passing tests and `TaskSchemaTest` first failing because SQLite referenced the not-yet-created P8 `stages` table. Removed that premature foreign-key constraint; the nullable `stage_id` remains for P8 integration.
+- The next user-provided run reached 155 assertions and found the test reading DB defaults before refreshing the model. Added `refresh()` before assertions. This fix awaits rerun.
+- Pint passed after the migration fix. Local rerun remains blocked because this execution environment lacks `vendor/autoload.php`.
+- Migration rollback verification remains pending.
+
+### Breaking changes / migration steps
+Run the new migration to create the P2 task tables.
+
+### Deviations from SRS / open questions
+- Reuses `App\Enums\Priority` as directed. Weight is computed from priority as directed. No schema column stores weight.
+- Repeat is represented by the agreed string values (`never`, `daily`, `weekly`, `biweekly`, `monthly`) from the current schema docs.
+
+## [2026-12-15 15:27] Change task repeat_rule from JSON to string enum
+
+**Task:** Spec & schema update for task repeat field
+**SRS reference:** `docs/SRS_AND_API.md` > Business rules > Single tasks, `docs/Database.md` > Schema: tasks
+**Type:** Modified
+
+### Summary
+Changed `repeat_rule` from an untyped `JSON NULL` column to a `VARCHAR(20) NOT NULL DEFAULT 'never'` enum (`never`, `daily`, `weekly`, `biweekly`, `monthly`). Updated SRS examples from `"repeat": null` to `"repeat": "never"` so the API contract and validation are explicit before implementation.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/SRS_AND_API.md` | Modified | Defined `repeat` enum values (`never`, `daily`, `weekly`, `biweekly`, `monthly`) and updated JSON examples. |
+| `docs/Database.md` | Modified | Changed `tasks.repeat_rule` from `JSON NULL` to `VARCHAR(20) NOT NULL DEFAULT 'never'`. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Logged this spec and schema update. |
+
+### API changes (if any)
+- `repeat` field on `POST /tasks` and task responses now uses enum strings (`never`, `daily`, `weekly`, `biweekly`, `monthly`; default `never`) instead of `null`/JSON.
+
+### Data / schema changes (if any)
+- `tasks.repeat_rule`: `JSON NULL` -> `VARCHAR(20) NOT NULL DEFAULT 'never'`.
+- **Rollback notes:** Revert column type to `JSON NULL` if custom repeat rules are needed later.
+
+### Business logic & behavior
+- Storing `repeat_rule` from release 1; generating the next task copy on `Done` remains a Later feature.
+
+### Return types / contracts
+N/A
+
+### Tests
+N/A (documentation-only change).
+
+### Breaking changes / migration steps
+- Flutter client should send/expect string enum values (`never`, `daily`, `weekly`, `biweekly`, `monthly`) for `repeat`.
+
+### Deviations from SRS / open questions
+- None.
+
+---
+
+## [2026-12-15 13:50] Separate Personal Tasks into To-Do List via route filtering
+
+**Task:** Spec & TODO update for Personal Tasks (To-Do List)
+**SRS reference:** `docs/SRS_AND_API.md` > Business rules > Single tasks, Workload, API reference > Endpoints
+**Type:** Modified
+
+### Summary
+Updated the SRS and task list so personal tasks (`creator_id == assignee_id`) stay in the `tasks` table but are separated into a To-Do list via `GET /tasks?scope=personal`. Personal tasks bypass the Review step, are excluded from workload calculations, cannot have stages, and default optional fields (`priority`, `weight`, `due_date`) on creation.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/SRS_AND_API.md` | Modified | Added `scope=personal`, direct-to-Done rule, workload exclusion, no-stages rule, and field defaults for personal tasks. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Updated P2.3 (`GET /tasks` scopes & defaults) and P6.1 (`WorkloadService` exclusion) to match the updated SRS. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Logged this spec and TODO update. |
+
+### API changes (if any)
+- `GET /tasks?scope=personal`: returns personal tasks (`creator_id == assignee_id`); `mine`, `assigned`, and `team` scopes exclude personal tasks.
+
+### Data / schema changes (if any)
+N/A (reuses existing `tasks` table).
+
+### Business logic & behavior
+- Personal tasks (`creator_id == assignee_id`) bypass Review and move directly to `Done` on completion.
+- Personal tasks are excluded from `WorkloadService` load/capacity calculations.
+- Personal tasks cannot have stages; `priority` defaults to `medium`, `weight` to `10`, and `due_date` to `null` if omitted.
+
+### Return types / contracts
+N/A
+
+### Tests
+N/A (documentation-only change).
+
+### Breaking changes / migration steps
+- Flutter client should use `GET /tasks?scope=personal` for the To-Do list instead of expecting personal tasks in `scope=mine`.
+
+### Deviations from SRS / open questions
+- None.
+
+---
+
 ## [2026-12-14 17:16] Keep every seeder out of production
 
 **Task:** P1.5: Create idempotent reference & demo seeders

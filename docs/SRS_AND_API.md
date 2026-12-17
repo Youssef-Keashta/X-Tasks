@@ -88,7 +88,7 @@ The design has 11 screens.
 ### Single tasks
 
 - Status moves To do → In progress → Review → Done.
-- Every task needs Review for now. The team may later make it optional.
+- Every assigned task needs Review for now. Personal tasks (`creator == assignee`) bypass Review and move directly to Done when completed.
 - The assignee's team leader or the CEO approves, or sends it back to In progress with a comment (proposed).
 - A team leader's own task goes to the CEO. The CEO approves their own (proposed).
 - Only team leaders and the CEO can re-open a Done task. It returns to In progress, with a reason in the activity log (proposed).
@@ -96,15 +96,15 @@ The design has 11 screens.
 - A task is overdue while it is To do or In progress after its due date. A task waiting in Review is not overdue (proposed).
 - The app warns when a due date falls on Friday or Saturday, but allows it (proposed).
 - Every status, assignee or date change writes an activity entry.
-- A task whose creator and assignee are the same person is a personal task. My Day labels it "personal".
-- Repeat (Never, or for example every Thursday) is stored from release 1. Creating the next copy when a task is Done is a later feature (proposed).
+- A task whose creator and assignee are the same person is a personal task (To-Do). It is listed under `scope=personal` (excluded from `mine`, `assigned`, `team`), cannot have stages, and may omit `priority` (defaults to `medium`), `weight` (defaults to `10`), and `due_date`.
+- Repeat (`never`, `daily`, `weekly`, `biweekly`, `monthly`; default `never`) is stored from release 1. Creating the next copy when a task is Done is a later feature (proposed).
 - Ticking every subtask does not move the task to Review by itself (proposed).
 - Files: up to 20 MB each; PDF, images, Word, Excel, PowerPoint and ZIP (proposed).
 - Watchers are notified of comments and status changes. "Following" a task makes you a watcher (proposed).
 
 ### Workload (proposed, waiting for the team's rule)
 
-Load is the sum of weights of a person's unfinished tasks that overlap the current Sunday to Thursday week, capped at 100%. Weekend work does not add capacity, and tasks waiting in Review do not count.
+Load is the sum of weights of a person's unfinished assigned tasks (`creator_id != assignee_id`) that overlap the current Sunday to Thursday week, capped at 100%. Weekend work does not add capacity, and tasks waiting in Review or personal tasks do not count.
 
 | Priority | Weight |
 | --- | --- |
@@ -187,7 +187,7 @@ The last column is the release. Contracts follow the table.
 | `GET /skills?search=` | Skill autocomplete | 2 People | 2 |
 | `POST /users`, `PATCH /users/{id}`, `POST /departments` | CEO manages people (no design yet) | 2 People | 1 |
 | `GET /home` | My Day numbers and meetings | 3 Tasks | 1 |
-| `GET /tasks?scope=` | Task lists; scope is mine, assigned or team | 3 Tasks | 1 |
+| `GET /tasks?scope=` | Task lists; scope is `mine`, `assigned`, `team` (assigned tasks only), or `personal` (To-Do list: `creator == assignee`) | 3 Tasks | 1 |
 | `POST /tasks` | Create a single task | 3 Tasks | 1 |
 | `GET /tasks/{id}`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}` | Read, edit, delete | 3 Tasks | 1 |
 | `POST /tasks/{id}/subtasks`, `PATCH /subtasks/{id}`, `DELETE /subtasks/{id}` | Subtasks | 3 Tasks | 1 |
@@ -267,7 +267,7 @@ The three task lists come from `GET /tasks?scope=mine`, `assigned` and `team`. `
   "progress": 60,
   "assignee": { "id": 5, "name": "Rawan" },
   "assigned_by": { "id": 3, "name": "Mariam Adel" },
-  "repeat": null
+  "repeat": "never"
 }
 ```
 
@@ -285,7 +285,7 @@ A staged task has `"type": "staged"`, no `assignee`, and a `current_stages` arra
     "priority": "urgent", "status": "in_progress",
     "project": { "id": 7, "name": "Spring campaign" }, "client": null,
     "start_date": "2026-11-14", "due_date": "2026-11-16",
-    "is_overdue": false, "repeat": null,
+    "is_overdue": false, "repeat": "never",
     "assignee": { "id": 5, "name": "Rawan" },
     "creator": { "id": 3, "name": "Mariam Adel" },
     "watchers": [ { "id": 4, "name": "Ahmed Samir" }, { "id": 6, "name": "Karim Fathy" } ],
@@ -323,7 +323,7 @@ Files are uploaded afterwards with `POST /tasks/{id}/attachments` (multipart). R
   "title": "Logo options for Nile Café", "description": "",
   "assignee_id": 5, "priority": "high",
   "start_date": "2026-11-16", "due_date": "2026-11-19",
-  "project_id": 7, "repeat": null, "watcher_ids": [4]
+  "project_id": 7, "repeat": "never", "watcher_ids": [4]
 }
 ```
 
