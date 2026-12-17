@@ -1,3 +1,86 @@
+## [2026-12-17 00:00] Verify P2.2 task policy and resource
+
+**Task:** P2.2: Implement `TaskPolicy` and `TaskResource` with `permissions` object
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/SRS_AND_API.md` > API reference > Task detail
+**Type:** Modified
+
+### Summary
+Recorded the user's successful full test run after explicitly setting employee roles in `TaskPolicyTest`. This closes P2.2 verification. Pint also passed for the updated test.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `tests/Feature/TaskPolicyTest.php` | Modified | Set explicit employee roles so policy tests evaluate the intended role enum. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Mark P2.2 complete after the reported passing suite. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record verification results. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reports `php artisan test` passed after the employee-role fixture fix.
+- `./vendor/bin/pint tests/Feature/TaskPolicyTest.php`: passed.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- `can_submit` reflects status-change access until P3 review-flow rules define state eligibility.
+
+## [2026-12-17 00:00] Add task policy and resource
+
+**Task:** P2.2: Implement `TaskPolicy` and `TaskResource` with `permissions` object
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; `docs/SRS_AND_API.md` > API reference > Task detail
+**Type:** Added
+
+### Summary
+Added `TaskPolicy` visibility and task action checks using the permission keys already mapped by `Role`. Added task and subtask JSON resources with task detail fields and policy-derived permission flags. P2.2 remains unverified because the local environment lacks `vendor/autoload.php`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Policies/TaskPolicy.php` | Added | Enforce task visibility, detail edits, status changes, approval, and reopen rules. |
+| `app/Http/Resources/TaskResource.php` | Added | Shape task detail data and viewer permissions. |
+| `app/Http/Resources/SubtaskResource.php` | Added | Shape subtask data for task detail. |
+| `tests/Feature/TaskPolicyTest.php` | Added | Cover creator, assignee, watcher, own team leader, other team leader, outsider, and CEO access. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Record implementation and pending verification. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record P2.2 implementation and verification status. |
+
+### API changes (if any)
+`TaskResource` defines the task detail representation for use by P2.3 endpoints; no route is added in P2.2.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- View access is granted to creator, assignee, watcher, the assignee's department leader, and users with `tasks.update.all`.
+- Edit, status change, approve, and reopen checks use permission enum values and team scope.
+- Permission booleans are calculated through Laravel Gate when serializing the task resource.
+
+### Return types / contracts
+- Added `TaskPolicy` methods `view`, `update`, `changeStatus`, `approve`, and `reopen`.
+- Added `TaskResource` and `SubtaskResource` JSON contracts.
+
+### Tests
+- Added `TaskPolicyTest` for role and relationship scopes.
+- Pint passed for changed PHP files.
+- `php artisan test --compact --filter=TaskPolicyTest` could not start because `vendor/autoload.php` is missing. Full test suite remains pending.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- `can_submit` currently reflects `changeStatus` permission because review-flow state rules belong to P3. Verify and refine when implementing P3 review actions.
+
 ## [2026-12-17 00:00] Add P2 task schema and models
 
 **Task:** P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)

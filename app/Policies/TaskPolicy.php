@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Policies;
+
+use App\Enums\Permission;
+use App\Models\Task;
+use App\Models\User;
+
+/**
+ * Enforces task visibility and actions from SRS and API > Roles and permissions.
+ */
+class TaskPolicy
+{
+    /** Determine whether a user may view a task without exposing its existence. */
+    public function view(User $user, Task $task): bool
+    {
+        return $this->has($user, Permission::TasksUpdateAll)
+            || $task->creator_id === $user->id
+            || $task->assignee_id === $user->id
+            || $task->watchers()->whereKey($user->id)->exists()
+            || $this->leadsTaskTeam($user, $task);
+    }
+
+    /** Determine whether a user may edit task details. */
+    public function update(User $user, Task $task): bool
+    {
+        return ($this->has($user, Permission::TasksUpdateOwn) && $task->creator_id === $user->id)
+            || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
+            || $this->has($user, Permission::TasksUpdateAll);
+    }
+
+    /** Determine whether a user may change task status or subtasks. */
+    public function changeStatus(User $user, Task $task): bool
+    {
+        return ($this->has($user, Permission::TasksUpdateOwn) && $task->assignee_id === $user->id)
+            || ($this->has($user, Permission::TasksUpdateTeam) && $this->leadsTaskTeam($user, $task))
+            || $this->has($user, Permission::TasksUpdateAll);
+    }
+
+    /** Determine whether a user may approve work in Review. */
+    public function approve(User $user, Task $task): bool
+    {
+        return $this->has($user, Permission::TasksApprove)
+            && ($this->has($user, Permission::TasksUpdateAll) || $this->leadsTaskTeam($user, $task));
+    }
+
+    /** Determine whether a user may reopen completed work. */
+    public function reopen(User $user, Task $task): bool
+    {
+        return $this->has($user, Permission::TasksReopen)
+            && ($this->has($user, Permission::TasksUpdateAll) || $this->leadsTaskTeam($user, $task));
+    }
+
+    /** Check whether the user's role grants a permission key. */
+    private function has(User $user, Permission $permission): bool
+    {
+        return in_array($permission, $user->role->permissions(), true);
+    }
+
+    /** Check team scope through the department leader relationship. */
+    private function leadsTaskTeam(User $user, Task $task): bool
+    {
+        return $task->assignee?->department?->leader_id === $user->id;
+    }
+}
