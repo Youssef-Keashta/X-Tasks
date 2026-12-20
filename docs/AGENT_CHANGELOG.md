@@ -1,3 +1,70 @@
+## [2026-12-20 14:00] Implement task review transitions
+
+**Task:** P3.2: Implement `ReviewService` and review endpoints (`submit`, `approve`, `request-changes`, `reopen`)
+**SRS reference:** `docs/SRS_AND_API.md` > API reference > 4 Review actions; Roles and permissions; `docs/Database.md` > Schema: content around a task
+**Type:** Added
+
+### Summary
+Added four authenticated task review endpoints backed by a transactional `ReviewService`. Valid transitions update task review timestamps and append typed activity records; invalid state jumps return `409 invalid_transition`, and repeated actions return the current task state without adding duplicate activity rows.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Services/ReviewService.php` | Added | Locks the task in a transaction, enforces transition states, updates review fields, and appends activities. |
+| `app/Http/Requests/Tasks/ReviewActionRequest.php` | Added | Applies action policies and validates required review notes. |
+| `app/Http/Controllers/Api/V1/TaskController.php` | Modified | Adds thin handlers for the four review actions and returns current task detail. |
+| `routes/api.php` | Modified | Registers authenticated submit, approve, request-changes, and reopen routes. |
+| `tests/Feature/ReviewEndpointsTest.php` | Added | Covers review flow, repeated approval, invalid transitions, authorization, reopen, validation, and activity rows. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Marks P3.2 complete after reported test and Pint success. |
+
+### API changes (if any)
+**`POST /api/v1/tasks/{task}/submit`**: Send task to Review.
+- **Auth:** bearer; assignee, own team leader, or CEO.
+- **Request:** no body.
+- **Success response:** `200` + task detail.
+- **Error responses:** 403 `forbidden`; 404 `not_found` for invisible task; 409 `invalid_transition`.
+
+**`POST /api/v1/tasks/{task}/approve`**: Approve task in Review.
+- **Auth:** bearer; own team leader or CEO with `tasks.approve`.
+- **Request:** no body.
+- **Success response:** `200` + task detail.
+- **Error responses:** 403 `forbidden`; 404 `not_found`; 409 `invalid_transition`.
+
+**`POST /api/v1/tasks/{task}/request-changes`**: Return task to In Progress.
+- **Auth:** bearer; own team leader or CEO with `tasks.approve`.
+- **Request:** required `comment` string, maximum 5,000 characters.
+- **Success response:** `200` + task detail.
+- **Error responses:** 403 `forbidden`; 404 `not_found`; 409 `invalid_transition`; 422 `validation_failed`.
+
+**`POST /api/v1/tasks/{task}/reopen`**: Reopen a Done task.
+- **Auth:** bearer; own team leader or CEO with `tasks.reopen`.
+- **Request:** required `reason` string, maximum 5,000 characters.
+- **Success response:** `200` + task detail.
+- **Error responses:** 403 `forbidden`; 404 `not_found`; 409 `invalid_transition`; 422 `validation_failed`.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- `submit`: `todo` or `in_progress` to `review`; sets `submitted_at`.
+- `approve`: `review` to `done`; sets approver and approval/completion timestamps.
+- `request-changes`: `review` to `in_progress`; records the required comment in activity metadata.
+- `reopen`: `done` to `in_progress`; increments `reopened_count`, clears `completed_at`, and records the reason.
+- Every successful transition appends a typed `Activity`; idempotent repeats do not append duplicates.
+
+### Return types / contracts
+- Added `ReviewService::transition(Task, User, string, ?string): bool`; `false` means the same action was already applied.
+
+### Tests
+- Added `ReviewEndpointsTest` covering primary transition flows, activities, invalid transitions, idempotency, permissions, and note validation.
+- User reported `php artisan test`: 50 passed, 255 assertions. User reported Pint passed.
+
+### Breaking changes / migration steps
+- No schema change. Clients can call the four new routes.
+
+### Deviations from SRS / open questions
+- SRS gives no note length limit. Per user direction, `comment` and `reason` use `max:5000`, matching the `TEXT` comment storage capacity documented in `docs/Database.md`.
+
 ## [2026-12-20 12:00] Add append-only task activity history
 
 **Task:** P3.1: Create `activities` migration and append-only `Activity` model

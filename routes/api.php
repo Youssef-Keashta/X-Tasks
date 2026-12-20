@@ -19,4 +19,8 @@ Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::delete('/subtasks/{subtask}', [TaskController::class, 'destroySubtask']);
     Route::post('/tasks/{task}/watchers', [TaskController::class, 'storeWatcher']);
     Route::delete('/tasks/{task}/watchers/{userId}', [TaskController::class, 'destroyWatcher']);
+    Route::post('/tasks/{task}/submit', [TaskController::class, 'submit']);
+    Route::post('/tasks/{task}/approve', [TaskController::class, 'approve']);
+    Route::post('/tasks/{task}/request-changes', [TaskController::class, 'requestChanges']);
+    Route::post('/tasks/{task}/reopen', [TaskController::class, 'reopen']);
 });

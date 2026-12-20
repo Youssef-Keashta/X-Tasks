@@ -107,7 +107,7 @@ Work on **one task at a time** in phase order. A task is complete only when its 
     - Migration runs cleanly; unit/feature test confirms activity records are created with actor, action, and metadata.
   - **Verification:** Pint passed; all 48 tests passed, including activity persistence and append-only checks.
 
-- [ ] **P3.2: Implement `ReviewService` and review endpoints (`submit`, `approve`, `request-changes`, `reopen`)**
+- [x] **P3.2: Implement `ReviewService` and review endpoints (`submit`, `approve`, `request-changes`, `reopen`)**
   - **Success criteria:**
     - Status transitions run inside a DB transaction checking current status; invalid transitions return `409 invalid_transition`.
     - Repeating an already-applied action returns `200` with current state (idempotent).
@@ -115,6 +115,7 @@ Work on **one task at a time** in phase order. A task is complete only when its 
     - Every transition appends an entry to `activities`.
   - **Verification check:**
     - Feature test covers: valid submit -> approve flow; valid submit -> request-changes -> resubmit -> approve flow; reopen flow; `409 invalid_transition` on illegal jump (e.g., approve a draft/todo task); `200` idempotency on repeated approve; `403` when employee tries to approve; `activities` rows asserted after each step.
+  - **Verification:** User reported all 50 tests passed (255 assertions); Pint passed.
 
 ---
 

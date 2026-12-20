@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Tasks\ReviewActionRequest;
 use App\Http\Requests\Tasks\StoreSubtaskRequest;
 use App\Http\Requests\Tasks\StoreTaskRequest;
 use App\Http\Requests\Tasks\StoreWatcherRequest;
@@ -12,6 +13,7 @@ use App\Http\Requests\Tasks\UpdateTaskRequest;
 use App\Http\Resources\TaskResource;
 use App\Models\Subtask;
 use App\Models\Task;
+use App\Services\ReviewService;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +24,45 @@ use Illuminate\Support\Facades\Gate;
 class TaskController extends Controller
 {
     use ApiResponse;
+
+    /** Submit a task for review. */
+    public function submit(ReviewActionRequest $request, Task $task, ReviewService $service): JsonResponse
+    {
+        return $this->applyReview($request, $task, $service, 'submit');
+    }
+
+    /** Approve a task in review. */
+    public function approve(ReviewActionRequest $request, Task $task, ReviewService $service): JsonResponse
+    {
+        return $this->applyReview($request, $task, $service, 'approve');
+    }
+
+    /** Request changes to a task in review. */
+    public function requestChanges(ReviewActionRequest $request, Task $task, ReviewService $service): JsonResponse
+    {
+        return $this->applyReview($request, $task, $service, 'request-changes');
+    }
+
+    /** Reopen a completed task with a reason. */
+    public function reopen(ReviewActionRequest $request, Task $task, ReviewService $service): JsonResponse
+    {
+        return $this->applyReview($request, $task, $service, 'reopen');
+    }
+
+    /** Run a transition and return the updated task resource. */
+    private function applyReview(ReviewActionRequest $request, Task $task, ReviewService $service, string $action): JsonResponse
+    {
+        try {
+            $service->transition($task, $request->user(), $action, $request->validated('comment') ?? $request->validated('reason'));
+        } catch (\DomainException) {
+            return $this->invalidTransition();
+        }
+
+        $task = $task->refresh()->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])
+            ->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]);
+
+        return $this->success(TaskResource::make($task)->resolve($request));
+    }
 
     /** List tasks in the requested user scope with paginated eager-loaded resources. */
     public function index(TaskListRequest $request): JsonResponse
