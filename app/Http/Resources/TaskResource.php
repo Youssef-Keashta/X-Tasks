@@ -40,6 +40,7 @@ class TaskResource extends JsonResource
             'creator' => $this->person($this->creator),
             'watchers' => $this->whenLoaded('watchers', fn () => $this->watchers->map(fn ($watcher) => $this->person($watcher))),
             'subtasks' => $this->whenLoaded('subtasks', fn () => SubtaskResource::collection($this->subtasks)),
+            'attachments' => $this->whenLoaded('attachments', fn () => AttachmentResource::collection($this->attachments)),
             'submitted_at' => $this->submitted_at,
             'approved_by' => $this->approved_by,
             'permissions' => [

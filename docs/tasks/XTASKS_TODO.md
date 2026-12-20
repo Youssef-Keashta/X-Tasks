@@ -130,7 +130,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature test covers posting, editing, deleting comments, `403` when editing another user's comment, and `404` when commenting on an invisible task.
 
-- [ ] **P4.2: Implement File Attachments (`attachments` migration, private disk upload & authenticated download)**
+- [x] **P4.2: Implement File Attachments (`attachments` migration, private disk upload & authenticated download)**
+  - **Verification:** User reported Pint passed across 97 files and `php artisan test --compact` passed all 62 tests (320 assertions) after the attachment authorization fix.
   - **Success criteria:**
     - `attachments` table matches `docs/Database.md`.
     - Uploads validate file size and MIME type server-side, store with random filenames on the `private` disk (never public URLs).

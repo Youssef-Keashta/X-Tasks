@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CommentController;
 use App\Http\Controllers\Api\V1\TaskController;
@@ -11,6 +12,9 @@ Route::get('/me', [AuthController::class, 'me'])->middleware(['auth:sanctum', 't
 
 Route::middleware(['auth:sanctum', 'throttle:api'])->group(function (): void {
     Route::get('/tasks', [TaskController::class, 'index']);
+    Route::post('/tasks/{task}/attachments', [AttachmentController::class, 'store']);
+    Route::get('/attachments/{attachment}', [AttachmentController::class, 'show']);
+    Route::delete('/attachments/{attachment}', [AttachmentController::class, 'destroy']);
     Route::get('/tasks/{task}/feed', [CommentController::class, 'feed']);
     Route::post('/tasks/{task}/comments', [CommentController::class, 'store']);
     Route::patch('/comments/{comment}', [CommentController::class, 'update']);

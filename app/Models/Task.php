@@ -85,10 +85,16 @@ class Task extends Model
         return $this->hasMany(Comment::class);
     }
 
+    /** Return file attachments belonging to the task. */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(Attachment::class);
+    }
+
     /** Load the relations and counts required by TaskResource detail responses. */
     public function loadDetail(): self
     {
-        return $this->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])
+        return $this->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks', 'attachments.user:id,name'])
             ->loadCount('subtasks')
             ->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]);
     }

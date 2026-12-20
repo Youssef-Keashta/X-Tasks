@@ -1,3 +1,147 @@
+## [2026-12-20 17:15] Verify P4.2 attachment endpoints
+
+**Task:** P4.2 verification follow-up
+**SRS reference:** `docs/SRS_AND_API.md` > Security and concurrency checklist; API reference > 3 Task detail; `docs/DATABASE.md` > Schema: content around a task
+**Type:** Fixed
+
+### Summary
+Recorded successful P4.2 verification after the attachment authorization envelope fix. Marked the todo item complete based on the user's full test and Pint results.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Marks P4.2 complete after reported passing checks. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Appends the user-reported verification result. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reported `php artisan test --compact` passed all 62 tests (320 assertions).
+- User reported `./vendor/bin/pint` passed across 97 files.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- None.
+
+## [2026-12-20 17:00] Fix attachment authorization error envelopes
+
+**Task:** P4.2 verification follow-up
+**SRS reference:** `docs/SRS_AND_API.md` > Security and concurrency checklist; API reference > 3 Task detail
+**Type:** Fixed
+
+### Summary
+Mapped attachment policy denials to the API's explicit not-found and forbidden exception types. The user-reported suite showed that an invisible attachment download produced `http_error` rather than `not_found`.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Http/Controllers/Api/V1/AttachmentController.php` | Modified | Checks the attachment policy and throws explicit 404/403 HTTP exceptions so API rendering uses the expected error codes. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Keeps P4.2 incomplete until the corrected test run passes. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Records the authorization fix and reported test failure. |
+
+### API changes (if any)
+N/A. Existing download/delete routes now render the intended `not_found` and `forbidden` codes for denied access.
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- Invisible attachments return 404. Visible attachments that the caller cannot delete return 403.
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reported 61 tests passed and one failed because invisible attachment download returned `http_error` instead of `not_found`.
+- Pint check passed after the fix. The local tool runner could not start PHPUnit because it could not open `vendor/autoload.php`; corrected tests remain unverified.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- None. P4.2 remains unchecked pending a passing test run.
+
+## [2026-12-20 16:45] Implement private task attachments
+
+**Task:** P4.2: Implement File Attachments (`attachments` migration, private disk upload & authenticated download)
+**SRS reference:** `docs/SRS_AND_API.md` > Business rules > Single tasks; API reference > 3 Task detail; Security and concurrency checklist; `docs/DATABASE.md` > Schema: content around a task
+**Type:** Added
+
+### Summary
+Added private task attachment uploads, authenticated downloads, deletion, and attachment metadata in task detail responses. Uploads use UUID paths, server-validated file size and MIME types, and append-only activity records; P8.1 must add the deferred stage foreign key after `stages` exists.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_20_150000_create_attachments_table.php` | Added | Creates attachment metadata and task/user constraints; defers the stage constraint to P8.1. |
+| `app/Models/Attachment.php` | Added | Defines attachment fields and task/uploader relations. |
+| `app/Models/Task.php` | Modified | Adds the attachments relation and eager-loads uploader metadata in detail responses. |
+| `app/Policies/AttachmentPolicy.php` | Added | Limits downloads to task viewers and deletion to uploaders or task editors. |
+| `app/Http/Requests/Attachments/StoreAttachmentRequest.php` | Added | Validates upload size/type and task visibility. |
+| `app/Http/Resources/AttachmentResource.php` | Added | Exposes SRS metadata without private storage paths. |
+| `app/Http/Controllers/Api/V1/AttachmentController.php` | Added | Stores, streams, and deletes private files; records upload activity and cleans up on DB failure. |
+| `app/Http/Resources/TaskResource.php` | Modified | Includes attachment metadata when the detail relation is loaded. |
+| `config/filesystems.php` | Modified | Adds a non-servable private local disk. |
+| `routes/api.php` | Modified | Registers authenticated upload, download, and delete routes. |
+| `tests/Feature/AttachmentEndpointsTest.php` | Added | Covers upload, validation, visibility, download, deletion, and task detail metadata. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Records implementation and pending automated verification. |
+
+### API changes (if any)
+**`POST /api/v1/tasks/{task}/attachments`**: uploads a private file and returns attachment metadata.
+- **Auth:** bearer token; task visibility required.
+- **Request:** multipart `file`, required, maximum 20 MB; PDF, raster image, Word, Excel, PowerPoint, or ZIP.
+- **Success response:** `201` + `id`, `file_name`, `size`, `added_by`, and authenticated `download_url`.
+- **Error responses:** 401 unauthenticated; 404 not_found for missing/invisible task; 422 validation_failed.
+
+**`GET /api/v1/attachments/{attachment}`**: downloads a private file.
+- **Auth:** bearer token; task visibility required.
+- **Request:** attachment route ID.
+- **Success response:** `200` streamed file with original filename and stored MIME type.
+- **Error responses:** 401 unauthenticated; 404 not_found for missing attachment, missing file, or invisible task.
+
+**`DELETE /api/v1/attachments/{attachment}`**: deletes a private file and its metadata.
+- **Auth:** bearer token; uploader or task editor.
+- **Request:** attachment route ID.
+- **Success response:** `200` + `data: null`.
+- **Error responses:** 401 unauthenticated; 403 forbidden for visible unauthorized users; 404 not_found for missing/invisible attachment.
+
+### Data / schema changes (if any)
+- Added `attachments` columns and indexes matching `docs/DATABASE.md`; task deletion cascades and `stage_id` remains nullable without a foreign key until P8.1.
+- **Rollback notes:** the migration drops the new table. Rollback removes attachment metadata; remove corresponding private files separately if data was uploaded.
+
+### Business logic & behavior
+- Uploaded files use UUID filenames on the non-servable `private` disk. Failed database/activity writes remove the stored file.
+- Upload creates an `attachment_added` activity with attachment ID and original filename. Deletion removes the file and metadata.
+- Any task viewer can upload/download; the uploader or a task editor may delete.
+
+### Return types / contracts
+- Added `Task::attachments(): HasMany`, `Attachment` relations, and `AttachmentResource` metadata fields.
+
+### Tests
+- Added feature cases for accepted/rejected files, hidden-task responses, download headers, delete permissions, storage cleanup, and task detail output.
+- `php -l` passed for all changed PHP files. `./vendor/bin/pint --test` passed. `php artisan route:list --path=api/v1` showed the three attachment routes.
+- The focused test command could not start PHPUnit: `Cannot open bootstrap script "C:\\Users\\HP\\Xinfinity\\XTasks\\vendor\\autoload.php"`.
+
+### Breaking changes / migration steps
+- None. Run the attachments migration before using these endpoints.
+
+### Deviations from SRS / open questions
+- Relied on the proposed SRS 20 MB and file-type rule; SVG is excluded.
+- Deferred the `stage_id` foreign key until P8.1 because `stages` is introduced there.
+- Automated feature verification remains outstanding because PHPUnit bootstrap failed in this tool environment.
+
 ## [2026-12-20 16:30] Verify P4.1 comments and feed
 
 **Task:** P4.1 verification follow-up
