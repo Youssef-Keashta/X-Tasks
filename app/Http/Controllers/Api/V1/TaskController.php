@@ -58,8 +58,7 @@ class TaskController extends Controller
             return $this->invalidTransition();
         }
 
-        $task = $task->refresh()->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])
-            ->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]);
+        $task = $task->refresh()->loadDetail();
 
         return $this->success(TaskResource::make($task)->resolve($request));
     }
@@ -89,7 +88,7 @@ class TaskController extends Controller
     {
         Gate::authorize('view', $task->load('watchers:id'));
 
-        return $this->success(TaskResource::make($task->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve(request()));
+        return $this->success(TaskResource::make($task->loadDetail())->resolve(request()));
     }
 
     /** Create a task with authenticated creator and validated watchers. */
@@ -106,7 +105,7 @@ class TaskController extends Controller
         $task = Task::create($data);
         $task->watchers()->sync($watcherIds);
 
-        return $this->created(TaskResource::make($task->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve($request));
+        return $this->created(TaskResource::make($task->loadDetail())->resolve($request));
     }
 
     /** Update an authorized task only when its loaded timestamp still matches. */
@@ -123,7 +122,7 @@ class TaskController extends Controller
         }
         $task->update($data);
 
-        return $this->success(TaskResource::make($task->refresh()->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])->loadCount('subtasks')->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]))->resolve($request));
+        return $this->success(TaskResource::make($task->refresh()->loadDetail())->resolve($request));
     }
 
     /** Soft-delete a visible task the user may edit. */

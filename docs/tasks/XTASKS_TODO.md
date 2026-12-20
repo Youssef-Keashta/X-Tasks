@@ -122,7 +122,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
 ## Phase 4 (P4): Comments, Files, My Day & My Week
 *Release 1 | Needs: P2*
 
-- [ ] **P4.1: Implement Comments (`comments` migration, model, CRUD endpoints)**
+- [x] **P4.1: Implement Comments (`comments` migration, model, CRUD endpoints)**
+  - **Verification:** User reported Pint passed across 90 files and `php artisan test --compact` passed all 56 tests (290 assertions) after the authorization and test-guard fixes.
   - **Success criteria:**
     - `comments` table matches `docs/Database.md`.
     - Task viewers (creator, assignee, watcher, own team leader, CEO) can list and post comments; authors can edit/delete their own comments.

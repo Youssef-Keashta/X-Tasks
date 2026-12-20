@@ -1,3 +1,115 @@
+## [2026-12-20 16:30] Verify P4.1 comments and feed
+
+**Task:** P4.1 verification follow-up
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; Task detail and `GET /tasks/{id}/feed`; `docs/DATABASE.md` > Schema: content around a task
+**Type:** Fixed
+
+### Summary
+Recorded the successful verification result for P4.1 after correcting comment authorization error rendering and the unauthenticated feature test. Marked the todo item complete based on the user's test and Pint run.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Marks P4.1 complete after reported successful Pint and full test run. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Appends the verification result and corrects the prior pending-verification status. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reported `php artisan test --compact` passed all 56 tests (290 assertions).
+- User reported `./vendor/bin/pint` passed across 90 files.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- None.
+
+## [2026-12-20 16:00] Implement comments and task feed
+
+**Task:** P4.1: Implement Comments (`comments` migration, model, CRUD endpoints)
+**SRS reference:** `docs/SRS_AND_API.md` > Roles and permissions; Task detail and `GET /tasks/{id}/feed`; `docs/DATABASE.md` > Schema: content around a task
+**Type:** Added
+
+### Summary
+Added soft-deletable task comments, visible-viewer comment creation, author-only editing and deletion, and a combined newest-first task feed. Added the deferred `Task::loadDetail()` helper to keep detail-resource relation and count loading consistent across task and review endpoints.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_20_130000_create_comments_table.php` | Added | Creates comments with the documented task/user foreign keys, soft deletes, timestamps, and task/time index. |
+| `app/Models/Comment.php` | Added | Defines comment mass assignment, soft deletion, and task/author relations. |
+| `app/Models/Task.php` | Modified | Adds comments relation and shared detail eager-loading helper. |
+| `app/Policies/CommentPolicy.php` | Added | Limits comment edits/deletes to authors and hides comments on invisible tasks. |
+| `app/Http/Requests/Comments/StoreCommentRequest.php` | Added | Validates comment creation and task visibility. |
+| `app/Http/Requests/Comments/UpdateCommentRequest.php` | Added | Validates author edits and distinguishes hidden-task 404 from non-author 403. |
+| `app/Http/Controllers/Api/V1/CommentController.php` | Added | Implements feed, create, edit, and soft-delete behavior. |
+| `app/Http/Controllers/Api/V1/TaskController.php` | Modified | Uses `Task::loadDetail()` for task detail response paths. |
+| `routes/api.php` | Modified | Registers task feed/comment creation and flat comment edit/delete routes. |
+| `tests/Feature/CommentEndpointsTest.php` | Added | Covers comment lifecycle, authorization, validation, feed ordering, and task detail counts. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Records implementation while leaving P4.1 unchecked until verification succeeds. |
+
+### API changes (if any)
+**`GET /api/v1/tasks/{task}/feed`**: returns visible task comments and activity events newest-first.
+- **Auth:** bearer token; task visibility required.
+- **Request:** route task ID.
+- **Success response:** `200` + `data` array containing `kind`, comment/event fields, and `created_at`.
+- **Error responses:** 401 unauthenticated; 404 not_found for missing or invisible task.
+
+**`POST /api/v1/tasks/{task}/comments`**: creates a comment as the authenticated user.
+- **Auth:** bearer token; task visibility required.
+- **Request:** required `body` string, maximum 5,000 characters.
+- **Success response:** `201` + comment fields and author.
+- **Error responses:** 401 unauthenticated; 404 not_found for missing or invisible task; 422 validation_failed.
+
+**`PATCH /api/v1/comments/{comment}`**: edits an authored comment.
+- **Auth:** bearer token; comment author required.
+- **Request:** required `body` string, maximum 5,000 characters.
+- **Success response:** `200` + updated comment and author.
+- **Error responses:** 401 unauthenticated; 403 forbidden for visible comments by another author; 404 not_found for missing or invisible task; 422 validation_failed.
+
+**`DELETE /api/v1/comments/{comment}`**: soft-deletes an authored comment.
+- **Auth:** bearer token; comment author required.
+- **Request:** route comment ID.
+- **Success response:** `200` + `data: null`.
+- **Error responses:** 401 unauthenticated; 403 forbidden for visible comments by another author; 404 not_found for missing or invisible task.
+
+### Data / schema changes (if any)
+- Added `comments` with `task_id`, `user_id`, `body`, soft-delete timestamp, timestamps, and `(task_id, created_at)` index. Both foreign keys are constrained; task deletion cascades.
+- **Rollback notes:** the migration's `down()` drops the new comments table.
+
+### Business logic & behavior
+- Any task viewer may list or add comments; only comment authors may edit or soft-delete them.
+- Feed entries include comment authors and activity actors/data, ordered newest-first.
+
+### Return types / contracts
+- Added `Task::comments(): HasMany` and `Task::loadDetail(): self`.
+- Added `Comment` model relations and `CommentPolicy` update/delete decisions.
+
+### Tests
+- Added feature coverage for comment lifecycle, author and task visibility rules, validation, authentication, merged feed ordering, and task detail progress counts.
+- `php -l` passed for all changed PHP files. Pint passed. The user-provided run exposed two test failures: authorization returned `http_error` instead of `forbidden`, and the test called unsupported `RequestGuard::logout()`. Updated Form Requests to throw the renderer-specific 403/404 exceptions and moved the unauthenticated assertion before authentication.
+- A post-fix `php artisan test --compact` run in this tool environment still cannot bootstrap PHPUnit (`Cannot open bootstrap script ".../vendor/autoload.php"`), despite the file being present and readable. Post-fix test results remain unverified.
+
+### Breaking changes / migration steps
+- None. Apply the new migration before using comment endpoints.
+
+### Deviations from SRS / open questions
+- SRS does not specify feed order; implemented newest-first as selected in the P4.1 plan.
+- SRS does not specify comment body limits; used the selected 5,000-character limit.
+- Relied on the proposed database rule that comments are soft-deleted and never purged.
+- P4.1 remains unchecked until the corrected tests run successfully.
+
 ## [2026-12-20 15:00] Fix review retry and authorization edge cases
 
 **Task:** P3.2 correctness follow-up

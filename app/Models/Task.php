@@ -79,6 +79,20 @@ class Task extends Model
         return $this->hasMany(Subtask::class);
     }
 
+    /** Return comments attached to the task. */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    /** Load the relations and counts required by TaskResource detail responses. */
+    public function loadDetail(): self
+    {
+        return $this->load(['project', 'client', 'assignee.department', 'creator', 'watchers', 'subtasks'])
+            ->loadCount('subtasks')
+            ->loadCount(['subtasks as done_subtasks_count' => fn ($subtasks) => $subtasks->where('is_done', true)]);
+    }
+
     /** Return users watching this task. */
     public function watchers(): BelongsToMany
     {
