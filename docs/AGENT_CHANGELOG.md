@@ -1,3 +1,61 @@
+## [2026-12-20 17:30] Implement My Day and My Week endpoints
+
+**Task:** P4.3: Implement My Day (`GET /home`) and My Week (`GET /calendar?from=...&to=...`)
+**SRS reference:** `docs/SRS_AND_API.md` > 3 My Day numbers; 5 My week; `docs/DATABASE.md` > Schema: tasks
+**Type:** Added
+
+### Summary
+Added authenticated My Day and calendar endpoints with calculated data from task dates and ownership. Sunday–Thursday working-week bounds are centralized in `WorkingWeek`; calendar queries include inclusive date overlap and one-date tasks while excluding undated tasks.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Support/WorkingWeek.php` | Modified | Adds Sunday–Thursday bounds and week labels used by My Day. |
+| `app/Services/MyDayService.php` | Added | Calculates weekly done and total counts for assigned non-personal tasks. |
+| `app/Services/CalendarService.php` | Added | Finds and shapes assigned tasks overlapping an inclusive date range. |
+| `app/Http/Controllers/Api/V1/HomeController.php` | Added | Returns the authenticated user's My Day summary. |
+| `app/Http/Controllers/Api/V1/CalendarController.php` | Added | Returns task schedule and empty meetings list. |
+| `app/Http/Requests/Calendar/CalendarRequest.php` | Added | Requires valid ISO dates and rejects reversed ranges. |
+| `routes/api.php` | Modified | Registers authenticated `/home` and `/calendar` endpoints. |
+| `tests/Feature/HomeCalendarEndpointsTest.php` | Added | Covers week counts, ownership, date overlap, validation, and authentication. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Marks P4.3 complete after passing checks. |
+
+### API changes (if any)
+**`GET /api/v1/home`**: returns My Day greeting, workweek bounds, done/total counts, and meetings.
+- **Auth:** bearer token.
+- **Request:** none.
+- **Success response:** `200` + `greeting_name`, `week` (`label`, `starts_on`, `ends_on`), `done_count`, `total_count`, and `meetings: []`.
+- **Error responses:** 401 `unauthenticated`.
+
+**`GET /api/v1/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD`**: returns the viewer's overlapping assigned tasks.
+- **Auth:** bearer token.
+- **Request:** required `from` and `to` ISO dates; `to` must be on or after `from`.
+- **Success response:** `200` + `tasks` with `id`, `title`, `priority`, `status`, `start_date`, and `due_date`; `meetings: []`.
+- **Error responses:** 401 `unauthenticated`; 422 `validation_failed` for missing, invalid, or reversed dates.
+
+### Data / schema changes (if any)
+- N/A. Counts and calendar results are calculated from `tasks` for each request.
+
+### Business logic & behavior
+- My Day counts assigned, non-personal tasks whose due dates fall within the current Sunday–Thursday week. Done count includes only tasks with status `done`.
+- Calendar includes assigned tasks with both dates when intervals overlap; a single present date acts as that task's calendar day. Undated tasks are excluded; dated personal tasks are included.
+- Meetings remain empty until the SRS defines their source and scope.
+
+### Return types / contracts
+- Added `WorkingWeek::bounds()` and `WorkingWeek::label()`.
+- Added `MyDayService::summary()` and `CalendarService::tasks()`.
+
+### Tests
+- `php artisan test --compact` passed all 66 tests (345 assertions).
+- Pint passed. `php artisan route:list --path=api/v1` showed both endpoints; `git diff --check` passed.
+
+### Breaking changes / migration steps
+- None.
+
+### Deviations from SRS / open questions
+- Applied the proposed My Day count rule and the user's resolution of the count open question: assigned non-personal tasks due this working week.
+- Applied the user's calendar ownership and missing-date decisions. Meetings remain out of scope per the unresolved SRS meeting-source question.
+
 ## [2026-12-20 17:15] Verify P4.2 attachment endpoints
 
 **Task:** P4.2 verification follow-up

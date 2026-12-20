@@ -139,7 +139,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature test using `Storage::fake('private')` verifies: valid upload stores random filename on `private` disk; oversized/disallowed file returns `422`; authorized user can download; unauthorized user gets `404`.
 
-- [ ] **P4.3: Implement My Day (`GET /home`) and My Week (`GET /calendar?from=...&to=...`)**
+- [x] **P4.3: Implement My Day (`GET /home`) and My Week (`GET /calendar?from=...&to=...`)**
+  - **Verification:** Pint passed; `php artisan test --compact` passed all 66 tests (345 assertions); route listing showed both endpoints.
   - **Success criteria:**
     - `GET /home` returns calculated My Day numbers and lists per `SRS_AND_API.md > 3 My Day numbers`.
     - `GET /calendar` validates `from`/`to` dates and returns tasks overlapping the range.
