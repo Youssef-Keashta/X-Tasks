@@ -115,7 +115,7 @@ Work on **one task at a time** in phase order. A task is complete only when its 
     - Every transition appends an entry to `activities`.
   - **Verification check:**
     - Feature test covers: valid submit -> approve flow; valid submit -> request-changes -> resubmit -> approve flow; reopen flow; `409 invalid_transition` on illegal jump (e.g., approve a draft/todo task); `200` idempotency on repeated approve; `403` when employee tries to approve; `activities` rows asserted after each step.
-  - **Verification:** User reported all 50 tests passed (255 assertions); Pint passed.
+  - **Verification:** User reported Pint passed; all 51 tests passed (266 assertions), including repeated review actions, hidden-task error codes, and leader self-approval denial.
 
 ---
 

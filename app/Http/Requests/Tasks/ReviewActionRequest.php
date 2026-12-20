@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Tasks;
 
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Validate review notes and policy access from SRS and API > API reference > 4 Review actions. */
@@ -15,7 +14,9 @@ class ReviewActionRequest extends FormRequest
         $action = $this->route()->getActionMethod();
         $ability = in_array($action, ['approve', 'requestChanges'], true) ? 'approve' : ($action === 'reopen' ? 'reopen' : 'changeStatus');
 
-        return $this->user()->can('view', $task) && $this->user()->can($ability, $task);
+        abort_unless($this->user()->can('view', $task), 404);
+
+        return $this->user()->can($ability, $task);
     }
 
     /** Return note rules for actions that require user-provided context. */
@@ -28,14 +29,5 @@ class ReviewActionRequest extends FormRequest
         };
 
         return $field ? [$field => ['required', 'string', 'max:5000']] : [];
-    }
-
-    /** Hide invisible tasks and forbid visible tasks without action rights. */
-    protected function failedAuthorization(): void
-    {
-        $task = $this->route('task');
-
-        throw (new AuthorizationException('This action is unauthorized.'))
-            ->withStatus($this->user()->can('view', $task) ? 403 : 404);
     }
 }

@@ -1,3 +1,42 @@
+## [2026-12-20 15:00] Fix review retry and authorization edge cases
+
+**Task:** P3.2 correctness follow-up
+**SRS reference:** `docs/SRS_AND_API.md` > API reference > 4 Review actions; Roles and permissions; `docs/Database.md` > Schema: content around a task
+**Type:** Fixed
+
+### Summary
+Fixed idempotent review retries by reading the latest review activity's raw stored type, so comments or other activity rows cannot break retries. Standardized review authorization failures through Laravel's 404/403 exceptions, blocked team leaders from approving their own assigned tasks, and cleared stale approval fields on reopen.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `app/Services/ReviewService.php` | Modified | Makes retries action-aware, ignores non-review activity types, and clears approval fields on reopen. |
+| `app/Http/Requests/Tasks/ReviewActionRequest.php` | Modified | Uses standard 404 handling for invisible tasks and 403 for visible unauthorized actions. |
+| `app/Policies/TaskPolicy.php` | Modified | Prevents a team leader from approving a task assigned to themselves. |
+| `tests/Feature/ReviewEndpointsTest.php` | Modified | Covers retry behavior, error envelope codes, hidden tasks, and self-approval denial. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+- Repeating submit, approve, request-changes, or reopen returns current task detail without creating a duplicate activity.
+- Reopen clears current approval fields; the approval remains in activity history.
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reported all 51 tests passed (266 assertions); Pint passed.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- None.
+
 ## [2026-12-20 14:00] Implement task review transitions
 
 **Task:** P3.2: Implement `ReviewService` and review endpoints (`submit`, `approve`, `request-changes`, `reopen`)

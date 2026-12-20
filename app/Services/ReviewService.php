@@ -24,12 +24,14 @@ class ReviewService
                 'reopen' => [[TaskStatus::Done], TaskStatus::InProgress, ActivityType::Reopened],
             };
 
-            $lastAction = Activity::query()->where('task_id', $task->id)->latest('id')->value('type');
+            $lastReviewAction = Activity::query()->where('task_id', $task->id)
+                ->whereIn('type', [ActivityType::Submitted->value, ActivityType::Approved->value, ActivityType::ChangesRequested->value, ActivityType::Reopened->value])
+                ->latest('id')->first(['type'])?->getRawOriginal('type');
             $alreadyApplied = match ($action) {
-                'submit' => $task->status === TaskStatus::Review && $lastAction === ActivityType::Submitted->value,
-                'approve' => $task->status === TaskStatus::Done && $task->approved_by === $actor->id,
-                'request-changes' => $task->status === TaskStatus::InProgress && $lastAction === ActivityType::ChangesRequested->value,
-                'reopen' => $task->status === TaskStatus::InProgress && $lastAction === ActivityType::Reopened->value,
+                'submit' => $task->status === TaskStatus::Review,
+                'approve' => $task->status === TaskStatus::Done,
+                'request-changes' => $task->status === TaskStatus::InProgress && $lastReviewAction === ActivityType::ChangesRequested->value,
+                'reopen' => $task->status === TaskStatus::InProgress && $lastReviewAction === ActivityType::Reopened->value,
             };
             if ($alreadyApplied) {
                 return false;
@@ -49,6 +51,8 @@ class ReviewService
             } elseif ($action === 'reopen') {
                 $task->reopened_count++;
                 $task->completed_at = null;
+                $task->approved_by = null;
+                $task->approved_at = null;
             }
             $task->save();
 

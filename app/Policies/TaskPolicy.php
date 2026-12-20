@@ -52,7 +52,8 @@ class TaskPolicy
     public function approve(User $user, Task $task): bool
     {
         return $this->has($user, Permission::TasksApprove)
-            && ($this->has($user, Permission::TasksUpdateAll) || $this->leadsTaskTeam($user, $task));
+            && ($this->has($user, Permission::TasksUpdateAll)
+                || ($this->leadsTaskTeam($user, $task) && $task->assignee_id !== $user->id));
     }
 
     /** Determine whether a user may reopen completed work. */
