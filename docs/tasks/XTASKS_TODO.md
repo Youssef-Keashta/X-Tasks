@@ -58,8 +58,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
 ## Phase 2 (P2): Clients, Projects, Tasks, Subtasks & Watchers
 *Release 1 | Needs: P1*
 
-- [ ] **P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)**
-  - **Progress:** Audit removed duplicate task foreign keys. Re-run migration fresh/rollback after installing dependencies; prior successful fresh/seed output predates this correction.
+- [x] **P2.1: Create P2 migrations and models (`clients`, `projects`, `tasks`, `subtasks`, `task_watchers`)**
+  - **Verification:** `migrate:fresh` and `migrate:rollback` passed per user report after duplicate task foreign key removal.
   - **Success criteria:**
     - Migrations match `docs/Database.md > Schema: tasks` (`DATE` for `start_date`/`due_date`, `needs_review` default `true`, soft deletes on `tasks`, indexes).
     - Models (`Client`, `Project`, `Task`, `Subtask`) define relationships, enum casts (`TaskStatus`, `TaskPriority`), and soft deletes on `Task`.
@@ -76,8 +76,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature/Unit test verifies: unrelated employee gets `404` on `GET /tasks/{id}`; watcher gets `200` on `GET` but `403` on `PATCH`; team leader of another department gets `404`; CEO gets `200` on all.
 
-- [ ] **P2.3: Implement Task CRUD & list endpoints (`GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`)**
-  - **Progress:** Audit fixes add nullable-date, partial-date, scope, query-count, timestamp-precision, and resource-field coverage. Focused tests and Pint remain pending in this environment.
+- [x] **P2.3: Implement Task CRUD & list endpoints (`GET /tasks`, `GET /tasks/{id}`, `POST /tasks`, `PATCH /tasks/{id}`, `DELETE /tasks/{id}`)**
+  - **Verification:** All tests and Pint passed per user report, covering nullable-date, partial-date, scope, query-count, timestamp-precision, and resource-field audit fixes.
   - **Success criteria:**
     - `GET /tasks` supports `scope=mine|assigned|team` (excludes personal tasks) and `scope=personal` (To-Do list: `creator_id == assignee_id`), with pagination `meta` envelope; `POST /tasks` defaults `priority=medium`, `weight=10`, `due_date=null` for personal tasks.
     - `POST /tasks` validates via Form Request (whitelisted fields, `DATE` format, assignee/client/project/watchers), sets creator from auth user, and returns `201`.
@@ -85,8 +85,8 @@ Work on **one task at a time** in phase order. A task is complete only when its 
   - **Verification check:**
     - Feature tests cover: creating a task with subtasks & watchers, listing with `scope=mine` pagination `meta`, updating dates/assignee, validation failures (`422`), and policy enforcement (`404`/`403`).
 
-- [ ] **P2.4: Implement Subtasks & Watchers endpoints**
-  - **Progress:** Audit fixes hide inaccessible POST targets with 404. New regression tests and Pint remain pending in this environment. Follow/unfollow is deferred to P9 per user decision.
+- [x] **P2.4: Implement Subtasks & Watchers endpoints**
+  - **Verification:** All tests and Pint passed per user report, covering 404 hiding of inaccessible POST targets. Follow/unfollow is deferred to P9 per user decision.
   - **Success criteria:**
     - Subtasks: `POST /tasks/{id}/subtasks`, `PATCH /subtasks/{id}`, `DELETE /subtasks/{id}` (gated by `TaskPolicy`; ticking all subtasks does not auto-move task to Review).
     - Watchers (manage others): `POST /tasks/{id}/watchers` and `DELETE /tasks/{id}/watchers/{userId}` let creator, team leader (own team), or CEO add/remove other users as watchers.
@@ -99,12 +99,13 @@ Work on **one task at a time** in phase order. A task is complete only when its 
 ## Phase 3 (P3): Review Flow & Activity Log
 *Release 1 | Needs: P2*
 
-- [ ] **P3.1: Create `activities` migration and append-only `Activity` model**
+- [x] **P3.1: Create `activities` migration and append-only `Activity` model**
   - **Success criteria:**
     - Migration matches `docs/Database.md > Schema: content around a task` (`activities` table, indexed by `task_id` and `created_at`).
     - `Activity` model is append-only (no `updated_at`, no update/delete endpoints).
   - **Verification check:**
     - Migration runs cleanly; unit/feature test confirms activity records are created with actor, action, and metadata.
+  - **Verification:** Pint passed; all 48 tests passed, including activity persistence and append-only checks.
 
 - [ ] **P3.2: Implement `ReviewService` and review endpoints (`submit`, `approve`, `request-changes`, `reopen`)**
   - **Success criteria:**

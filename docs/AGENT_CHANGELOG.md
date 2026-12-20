@@ -1,3 +1,79 @@
+## [2026-12-20 12:00] Add append-only task activity history
+
+**Task:** P3.1: Create `activities` migration and append-only `Activity` model
+**SRS reference:** `docs/Database.md` > Schema: content around a task; `docs/SRS_AND_API.md` > API reference > 4 Review actions; Enums
+**Type:** Added
+
+### Summary
+Added the `activities` table and Eloquent model so task history can retain actor, event type, metadata, and creation time. The model omits `updated_at` and rejects Eloquent updates and deletes, matching the append-only history rule.
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `database/migrations/2026_12_20_120000_create_activities_table.php` | Added | Creates activity rows with task and optional user foreign keys, JSON data, and task/time index. |
+| `app/Models/Activity.php` | Added | Exposes task/user relationships and enum/JSON casts; blocks model updates and deletes. |
+| `tests/Feature/ActivitySchemaTest.php` | Added | Checks activity persistence, relationships, casts, and append-only behavior. |
+| `docs/tasks/XTASKS_TODO.md` | Modified | Marks P3.1 complete after reported verification. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+- Added `activities` with `task_id`, nullable `user_id`, `type`, nullable JSON `data`, and nullable `created_at`; indexed by `(task_id, created_at)`.
+- **Rollback notes:** Reversible migration drops `activities`; this removes its history rows.
+
+### Business logic & behavior
+- Activity entries are append-only through Eloquent; task deletion cascades to its activity rows as specified by the database schema.
+
+### Return types / contracts
+- Added `Activity` relationships `task(): BelongsTo` and `user(): BelongsTo`; `type` casts to `ActivityType` and `data` casts to array.
+
+### Tests
+- Added `ActivitySchemaTest` for actor, action, metadata, relationships, and blocked updates/deletes.
+- User reported Pint passed and all 48 tests passed. Migration fresh/rollback were reported passed earlier.
+
+### Breaking changes / migration steps
+- Run `php artisan migrate` to create the new table.
+
+### Deviations from SRS / open questions
+- None.
+
+## [2026-12-20 10:58] Mark Phase 2 verified and complete
+
+**Task:** P2.1, P2.3, P2.4
+**SRS reference:** `docs/Database.md` > Schema: tasks; `docs/SRS_AND_API.md` > API reference > Tasks, Subtasks, Watchers
+**Type:** Config
+
+### Summary
+Marked P2.1, P2.3, and P2.4 complete in `docs/tasks/XTASKS_TODO.md` after user confirmation that Pint, the full test suite, `migrate:fresh`, and `migrate:rollback` all passed. Phase 2 is now completely done (with follow/unfollow deferred to P9 as previously decided).
+
+### Files changed
+| File | Action | What / why |
+|------|--------|------------|
+| `docs/tasks/XTASKS_TODO.md` | Modified | Checked off P2.1, P2.3, and P2.4 and replaced pending progress notes with verification status. |
+| `docs/AGENT_CHANGELOG.md` | Modified | Record Phase 2 completion and verification results. |
+
+### API changes (if any)
+N/A
+
+### Data / schema changes (if any)
+N/A
+
+### Business logic & behavior
+N/A
+
+### Return types / contracts
+N/A
+
+### Tests
+- User reported Pint, full test suite, `migrate:fresh`, and `migrate:rollback` passed.
+
+### Breaking changes / migration steps
+N/A
+
+### Deviations from SRS / open questions
+- Follow/unfollow task endpoints remain deferred to P9 per earlier user decision.
+
 ## [2026-12-17 00:00] Allow nullable task dates in PATCH validation
 
 **Task:** Phase 2 correctness review > partial date validation
